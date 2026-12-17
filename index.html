@@ -13,8 +13,6 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
   <script src="./data/firebase-config.js" onerror="window.THF_FIREBASE_CONFIG=null"></script>
   <script>
     tailwind.config = {
@@ -248,7 +246,7 @@
         <span class="font-bold text-sm text-slate-900 tracking-tight whitespace-nowrap">THF 3D Viewer</span>
         <span class="text-slate-300 hidden sm:inline">|</span>
         <span id="headerModelTitle" class="text-xs font-medium text-slate-600 truncate max-w-[140px] sm:max-w-[300px]">Đang tải...</span>
-        <span id="appVersionBadge" class="hidden md:inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">v1.0.0</span>
+        <span id="appVersionBadge" class="hidden md:inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">v1.1.0</span>
       </div>
     </div>
 
@@ -784,7 +782,7 @@
       <div class="p-2 border-b border-slate-200 bg-slate-50 flex gap-1 shrink-0 overflow-x-auto">
         <button data-otatab="zip" class="ota-tab-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-adsk-blue text-white">Cập nhật ZIP OTA</button>
         <button data-otatab="backups" class="ota-tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:bg-slate-200">Sao lưu &amp; Rollback</button>
-        <button data-otatab="firebase" class="ota-tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:bg-slate-200">Gmail Admin / Firebase</button>
+        <button data-otatab="firebase" class="ota-tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:bg-slate-200">GitHub Storage &amp; Admin</button>
       </div>
       <div class="p-5 overflow-y-auto scrollbar-thin flex-1 space-y-3.5">
         <div id="otaTabZip" class="space-y-3">
@@ -817,15 +815,34 @@
           <div id="backupListContainer" class="space-y-2"></div>
         </div>
         <div id="otaTabFirebase" class="hidden space-y-3">
+          <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 text-[11px] text-emerald-900 leading-relaxed">
+            <strong>Lưu trữ miễn phí qua GitHub (không cần thẻ/Blaze):</strong> Mọi file <code>.STL/.OBJ</code> Admin tải lên sẽ được đẩy thẳng vào thư mục <code>models/</code> của repo GitHub và đồng bộ danh mục <code>data/models.json</code>. Khách có link <code>?model=...</code> xem trực tiếp 0 giây!
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-xs font-semibold text-slate-700 block mb-1">GitHub Repo (owner/repo)</label>
+              <input id="ghRepoInput" type="text" value="UtahRaptor-12/thf-3d-viewer" class="w-full px-3 py-1.5 text-xs font-mono border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-700 block mb-1">Nhánh (Branch)</label>
+              <input id="ghBranchInput" type="text" value="main" class="w-full px-3 py-1.5 text-xs font-mono border border-slate-300 rounded-lg" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-700 block mb-1">GitHub Fine-Grained Token (PAT) — chỉ lưu trên máy Admin</label>
+            <input id="ghTokenInput" type="password" placeholder="github_pat_... (quyền Contents: Read and write)" class="w-full px-3 py-1.5 text-xs font-mono border border-slate-300 rounded-lg" />
+            <div id="ghTokenStatus" class="text-[10px] text-slate-500 mt-1">Chưa lưu token. Khi có token, upload/xóa sẽ đồng bộ thẳng lên GitHub.</div>
+          </div>
           <div>
             <label class="text-xs font-semibold text-slate-700 block mb-1">Danh sách Gmail Admin (mỗi dòng 1 email)</label>
             <textarea id="allowlistTextarea" rows="2" class="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg"></textarea>
           </div>
           <div>
-            <label class="text-xs font-semibold text-slate-700 block mb-1">Firebase Config JSON (khi triển khai public)</label>
-            <textarea id="firebaseConfigInput" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"..."}' class="w-full px-3 py-2 text-[11px] font-mono border border-slate-300 rounded-lg"></textarea>
+            <label class="text-xs font-semibold text-slate-700 block mb-1">Firebase Config JSON (Google Auth Admin)</label>
+            <textarea id="firebaseConfigInput" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full px-3 py-2 text-[11px] font-mono border border-slate-300 rounded-lg"></textarea>
           </div>
-          <div class="flex justify-end">
+          <div class="flex justify-end gap-2">
+            <button id="btnTestGhToken" class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold">Kiểm tra Token</button>
             <button id="btnSaveCloudConfig" class="px-4 py-1.5 rounded-lg bg-adsk-blue hover:bg-adsk-hover text-white text-xs font-semibold">Lưu cấu hình</button>
           </div>
         </div>
@@ -864,7 +881,7 @@
       ];
 
       const DEFAULT_SETTINGS = {
-        version: '1.0.0',
+        version: '1.1.0',
         allowlist: [DEFAULT_ADMIN_EMAIL],
         firebaseConfig: '',
         bgTheme: 'studio'
@@ -988,10 +1005,28 @@
       }
 
       // ============================================================
-      // CLOUD SYNC: FIREBASE AUTH (GOOGLE) + FIRESTORE + STORAGE
-      // (Auto-activates when data/firebase-config.js or Admin config is provided)
+      // FREE STORAGE ENGINE: FIREBASE GOOGLE AUTH + GITHUB REPO API
+      // (Zero billing card required! Public reads via Raw GitHub.)
       // ============================================================
-      let fbAuth = null, fbDb = null, fbStorage = null, cloudReady = false;
+      const GH_TOKEN_STORAGE_KEY = 'thf3d_gh_token_local';
+      const DEFAULT_GH_REPO = 'UtahRaptor-12/thf-3d-viewer';
+      const DEFAULT_GH_BRANCH = 'main';
+      let fbAuth = null, cloudReady = false;
+
+      function getGhRepo() { return (state.settings.ghRepo || DEFAULT_GH_REPO).trim(); }
+      function getGhBranch() { return (state.settings.ghBranch || DEFAULT_GH_BRANCH).trim(); }
+      function getGhToken() {
+        try { return (localStorage.getItem(GH_TOKEN_STORAGE_KEY) || '').trim(); } catch (e) { return ''; }
+      }
+      function setGhToken(tok) {
+        try {
+          if (tok) localStorage.setItem(GH_TOKEN_STORAGE_KEY, tok.trim());
+          else localStorage.removeItem(GH_TOKEN_STORAGE_KEY);
+        } catch (e) {}
+      }
+      function rawGithubUrl(relPath) {
+        return `https://raw.githubusercontent.com/${getGhRepo()}/${getGhBranch()}/${relPath}?t=${Date.now()}`;
+      }
 
       function tryInitFirebase() {
         try {
@@ -1003,14 +1038,11 @@
           if (!cfg || !cfg.apiKey || !cfg.projectId || cfg.apiKey === 'PASTE_YOUR_API_KEY') return false;
           if (!firebase.apps.length) firebase.initializeApp(cfg);
           fbAuth = firebase.auth();
-          fbDb = firebase.firestore();
-          fbStorage = firebase.storage();
           cloudReady = true;
           fbAuth.onAuthStateChanged((user) => {
             if (user && user.email) {
               const email = user.email.toLowerCase();
-              const allowed = state.settings.allowlist.map((x) => x.toLowerCase()).includes(email);
-              if (allowed) {
+              if (state.settings.allowlist.map((x) => x.toLowerCase()).includes(email)) {
                 state.isAdmin = true;
                 state.adminEmail = email;
                 syncAdminUI();
@@ -1019,52 +1051,96 @@
           });
           return true;
         } catch (e) {
-          console.warn('Firebase init skipped:', e);
           return false;
         }
       }
 
-      async function cloudFetchModels() {
-        if (!cloudReady || !fbDb) return [];
+      async function ghApiRequest(path, method = 'GET', bodyObj = null) {
+        const token = getGhToken();
+        if (!token) throw new Error('Chưa nhập GitHub Token Admin.');
+        const headers = {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json'
+        };
+        if (bodyObj) headers['Content-Type'] = 'application/json';
+        const resp = await fetch(`https://api.github.com/repos/${getGhRepo()}/contents/${path}`, {
+          method,
+          headers,
+          body: bodyObj ? JSON.stringify(bodyObj) : undefined
+        });
+        if (!resp.ok) {
+          let detail = `HTTP ${resp.status}`;
+          try { const j = await resp.json(); if (j && j.message) detail = j.message; } catch (e) {}
+          throw new Error(detail);
+        }
+        return resp.status === 204 ? {} : await resp.json();
+      }
+
+      async function ghPutFile(path, base64Content, message) {
+        let sha = null;
         try {
-          const snap = await fbDb.collection('thf3d_models').orderBy('createdAt', 'desc').get();
-          return snap.docs.map((d) => Object.assign({ id: d.id, isCloud: true, isBuiltin: false }, d.data()));
+          const existing = await ghApiRequest(`${path}?ref=${encodeURIComponent(getGhBranch())}`, 'GET');
+          if (existing && existing.sha) sha = existing.sha;
+        } catch (e) { /* file doesn't exist yet */ }
+        const payload = { message, content: base64Content, branch: getGhBranch() };
+        if (sha) payload.sha = sha;
+        return await ghApiRequest(path, 'PUT', payload);
+      }
+
+      async function ghDeleteFile(path, message) {
+        const existing = await ghApiRequest(`${path}?ref=${encodeURIComponent(getGhBranch())}`, 'GET');
+        if (!existing || !existing.sha) return;
+        return await ghApiRequest(path, 'DELETE', { message, sha: existing.sha, branch: getGhBranch() });
+      }
+
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+      }
+
+      async function ghFetchCatalog() {
+        try {
+          const resp = await fetch(rawGithubUrl('data/models.json'));
+          if (!resp.ok) return [];
+          const arr = await resp.json();
+          return Array.isArray(arr) ? arr.map((m) => Object.assign({ isCloud: true, isBuiltin: false }, m)) : [];
         } catch (e) {
           return [];
         }
       }
 
-      async function cloudSaveModel(meta, file) {
-        if (!cloudReady || !fbDb || !fbStorage) return null;
-        const ref = fbStorage.ref().child(`thf3d_models/${meta.id}.${meta.format.toLowerCase()}`);
-        await ref.put(file);
-        const fileUrl = await ref.getDownloadURL();
-        const record = Object.assign({}, meta, { fileUrl, createdAt: Date.now() });
-        delete record.rawData;
-        await fbDb.collection('thf3d_models').doc(meta.id).set(record);
-        return record;
+      async function ghSyncCatalogJson() {
+        const cloudOnly = state.models
+          .filter((m) => !m.isBuiltin)
+          .map(({ rawData, ...rest }) => rest);
+        const jsonStr = JSON.stringify(cloudOnly, null, 2);
+        await ghPutFile('data/models.json', utf8ToBase64(jsonStr), 'Update THF 3D Viewer catalog');
       }
 
-      async function cloudDeleteModel(id, format) {
-        if (!cloudReady || !fbDb) return;
-        try { await fbDb.collection('thf3d_models').doc(id).delete(); } catch (e) {}
-        if (fbStorage && format) {
-          try { await fbStorage.ref().child(`thf3d_models/${id}.${format.toLowerCase()}`).delete(); } catch (e) {}
-        }
+      async function ghSaveModel(meta, file) {
+        const ext = meta.format.toLowerCase();
+        const filePath = `models/${meta.id}.${ext}`;
+        const buf = await file.arrayBuffer();
+        await ghPutFile(filePath, arrayBufferToBase64(buf), `Upload 3D model: ${meta.name}`);
+        const fileUrl = `https://raw.githubusercontent.com/${getGhRepo()}/${getGhBranch()}/${filePath}`;
+        meta.fileUrl = fileUrl;
+        meta.repoPath = filePath;
+        meta.isCloud = true;
+        return meta;
       }
 
       async function loadModelFromUrlIfNeeded(model) {
         if (!model || !model.fileUrl || model.rawData) return;
         try {
-          const resp = await fetch(model.fileUrl);
+          const url = model.fileUrl.includes('?') ? model.fileUrl : `${model.fileUrl}?t=${Date.now()}`;
+          const resp = await fetch(url);
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          if (model.format === 'STL') {
-            model.rawData = arrayBufferToBase64(await resp.arrayBuffer());
-          } else {
-            model.rawData = await resp.text();
-          }
+          if (model.format === 'STL') model.rawData = arrayBufferToBase64(await resp.arrayBuffer());
+          else model.rawData = await resp.text();
         } catch (e) {
-          showToast('Không tải được file 3D từ Cloud: ' + e.message, 'error');
+          showToast('Không tải được file 3D từ GitHub: ' + e.message, 'error');
         }
       }
 
@@ -2045,19 +2121,22 @@
             format: ext, description: document.getElementById('uploadDesc').value.trim(), updatedAt: new Date().toLocaleDateString('vi-VN'), isBuiltin: false
           };
           m.rawData = ext === 'STL' ? arrayBufferToBase64(await file.arrayBuffer()) : await file.text();
-          if (cloudReady && fbDb && fbStorage) {
+          if (getGhToken()) {
             try {
-              showToast('Đang tải file 3D lên Firebase Cloud...', 'info');
-              const cloudRec = await cloudSaveModel(m, file);
-              if (cloudRec) { m.fileUrl = cloudRec.fileUrl; m.isCloud = true; }
-              showToast(`Đã lưu "${name}" lên Cloud!`, 'success');
+              showToast('Đang đẩy file 3D lên GitHub...', 'info');
+              await ghSaveModel(m, file);
+              state.models.unshift(m);
+              await ghSyncCatalogJson();
+              showToast(`Đã đẩy "${name}" lên GitHub thành công!`, 'success');
             } catch (err) {
-              showToast('Lỗi upload Cloud, đã lưu tạm cục bộ: ' + err.message, 'warn');
+              state.models.unshift(m);
+              showToast('Lỗi GitHub API (đã lưu tạm cục bộ): ' + err.message, 'warn');
             }
           } else {
-            showToast(`Đã lưu "${name}" cục bộ (IndexedDB)!`, 'success');
+            state.models.unshift(m);
+            showToast(`Đã lưu "${name}" cục bộ (nhập GitHub Token trong Cài đặt để đẩy public)!`, 'warn');
           }
-          state.models.unshift(m); await idbPut(m); closeModal('modalUpload'); loadModelById(m.id);
+          await idbPut(m); closeModal('modalUpload'); loadModelById(m.id);
         });
 
         // Edit & Delete
@@ -2071,12 +2150,12 @@
           const m = state.models.find((x) => x.id === state.activeModelId); if (!m) return;
           m.name = document.getElementById('editMetaName').value.trim() || m.name; m.code = document.getElementById('editMetaCode').value.trim() || m.code;
           m.category = document.getElementById('editMetaCategory').value; m.description = document.getElementById('editMetaDesc').value.trim();
-          if (!m.isBuiltin) await idbPut(m); closeModal('modalEditMeta'); renderModelTree(); renderPropertiesPanel();
+          if (!m.isBuiltin) { await idbPut(m); if (getGhToken()) { ghSyncCatalogJson().catch(() => {}); } } closeModal('modalEditMeta'); renderModelTree(); renderPropertiesPanel();
           document.getElementById('headerModelTitle').textContent = `${m.name} (${m.code})`; showToast('Đã cập nhật!', 'success');
         });
         document.getElementById('btnDeleteModel').addEventListener('click', async () => {
           const m = state.models.find((x) => x.id === state.activeModelId); if (!m || state.models.length <= 1) return;
-          state.models = state.models.filter((x) => x.id !== m.id); if (!m.isBuiltin) await idbDelete(m.id); if (m.isCloud) await cloudDeleteModel(m.id, m.format); loadModelById(state.models[0].id); showToast('Đã xóa mô hình.', 'info');
+          state.models = state.models.filter((x) => x.id !== m.id); if (!m.isBuiltin) await idbDelete(m.id); if (m.isCloud && getGhToken()) { try { if (m.repoPath) await ghDeleteFile(m.repoPath, `Delete ${m.name}`); await ghSyncCatalogJson(); } catch (e) { showToast('Lỗi xóa trên GitHub: ' + e.message, 'warn'); } } loadModelById(state.models[0].id); showToast('Đã xóa mô hình.', 'info');
         });
 
         // Export catalog
@@ -2087,6 +2166,11 @@
 
         // OTA Modal
         const openOta = () => {
+          document.getElementById('ghRepoInput').value = getGhRepo();
+          document.getElementById('ghBranchInput').value = getGhBranch();
+          const tok = getGhToken();
+          document.getElementById('ghTokenInput').value = tok;
+          document.getElementById('ghTokenStatus').textContent = tok ? 'Đã lưu GitHub Token trên trình duyệt này.' : 'Chưa lưu token. Dán GitHub Fine-Grained PAT để đẩy file 3D.';
           document.getElementById('allowlistTextarea').value = state.settings.allowlist.join('\n');
           document.getElementById('firebaseConfigInput').value = state.settings.firebaseConfig || '';
           renderBackupList(); openModal('modalOta');
@@ -2121,11 +2205,31 @@
           document.getElementById('btnApplyZipUpdate').disabled = true;
           document.getElementById('btnApplyZipUpdate').classList.add('opacity-50', 'cursor-not-allowed');
         });
+        document.getElementById('btnTestGhToken').addEventListener('click', async () => {
+          const tok = document.getElementById('ghTokenInput').value.trim();
+          if (!tok) { showToast('Hãy dán GitHub Token trước.', 'warn'); return; }
+          try {
+            const resp = await fetch(`https://api.github.com/repos/${document.getElementById('ghRepoInput').value.trim() || DEFAULT_GH_REPO}`, {
+              headers: { 'Authorization': `Bearer ${tok}`, 'Accept': 'application/vnd.github+json' }
+            });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const info = await resp.json();
+            showToast(`Kết nối OK: ${info.full_name} (${info.permissions && info.permissions.push ? 'Có quyền ghi' : 'Chỉ đọc'})`, 'success');
+          } catch (e) {
+            showToast('Token lỗi hoặc không có quyền: ' + e.message, 'error');
+          }
+        });
         document.getElementById('btnSaveCloudConfig').addEventListener('click', () => {
+          state.settings.ghRepo = document.getElementById('ghRepoInput').value.trim() || DEFAULT_GH_REPO;
+          state.settings.ghBranch = document.getElementById('ghBranchInput').value.trim() || DEFAULT_GH_BRANCH;
+          setGhToken(document.getElementById('ghTokenInput').value.trim());
           const emails = document.getElementById('allowlistTextarea').value.split(/\r?\n/).map((x) => x.trim().toLowerCase()).filter(Boolean);
           if (emails.length) state.settings.allowlist = emails;
           state.settings.firebaseConfig = document.getElementById('firebaseConfigInput').value.trim();
-          saveJSON(APP_STORAGE_KEY, state.settings); showToast('Đã lưu cấu hình Gmail & Cloud!', 'success');
+          saveJSON(APP_STORAGE_KEY, state.settings);
+          tryInitFirebase();
+          document.getElementById('ghTokenStatus').textContent = getGhToken() ? 'Đã lưu GitHub Token trên trình duyệt này.' : 'Đã xóa token.';
+          showToast('Đã lưu cấu hình GitHub Storage & Admin!', 'success');
         });
 
         // Mouse & Touch Orbit/Pan/Zoom
@@ -2210,7 +2314,7 @@
         tryInitFirebase();
         await openIDB();
         const saved = await idbGetAll();
-        const cloudModels = await cloudFetchModels();
+        const cloudModels = await ghFetchCatalog();
         const seen = new Set();
         state.models = [...cloudModels, ...saved, ...BUILTIN_MODELS].filter((m) => {
           if (seen.has(m.id)) return false;
