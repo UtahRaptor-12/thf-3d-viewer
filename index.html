@@ -1,0 +1,2232 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THF 3D Viewer — Cổng Xem & Quản Lý Mô Hình 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+  <script src="./data/firebase-config.js" onerror="window.THF_FIREBASE_CONFIG=null"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            adsk: {
+              blue: '#0696d7',
+              hover: '#0580b8',
+              dark: '#1d2228',
+              bar: '#262b31',
+              border: '#3a4149'
+            },
+            navy: {
+              DEFAULT: '#142943',
+              dark: '#0e1d30',
+              light: '#1d3a5e',
+              soft: '#eef6fb'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #e9edf2;
+      color: #1e293b;
+      overflow: hidden;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .scrollbar-thin::-webkit-scrollbar { width: 5px; height: 5px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Autodesk Viewer signature gradient viewport backdrop */
+    #viewportWrapper {
+      background: radial-gradient(circle at 50% 42%, #f8fafc 0%, #e4e9f0 58%, #cfd7e2 100%);
+    }
+    #viewportWrapper.theme-dark {
+      background: radial-gradient(circle at 50% 42%, #333c47 0%, #232a32 60%, #15191e 100%);
+    }
+    #viewportWrapper.theme-navy {
+      background: radial-gradient(circle at 50% 42%, #24456c 0%, #142943 62%, #0c1a2c 100%);
+    }
+
+    #viewportCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    #viewportCanvas.measuring { cursor: crosshair; }
+    #viewportCanvas.panning { cursor: move; }
+    #viewportCanvas:active:not(.measuring):not(.panning) { cursor: grabbing; }
+
+    /* Left Vertical Icon Rail (viewer.autodesk.com style) */
+    .rail-btn {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #475569;
+      border-left: 3px solid transparent;
+      transition: all 0.14s ease;
+      position: relative;
+      cursor: pointer;
+    }
+    .rail-btn:hover { background: #f1f5f9; color: #0696d7; }
+    .rail-btn.active {
+      background: #eef7fc;
+      color: #0696d7;
+      border-left-color: #0696d7;
+    }
+
+    /* Authentic Autodesk Viewer bottom dark toolbar */
+    .adsk-toolbar {
+      background: rgba(34, 39, 46, 0.96);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    }
+    .adsk-tool-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #e2e8f0;
+      transition: all 0.14s ease;
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .adsk-tool-btn:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
+    .adsk-tool-btn.active {
+      background: #0696d7;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(6, 150, 215, 0.45);
+    }
+
+    /* Real 3D CSS ViewCube (Autodesk Viewer signature!) */
+    .viewcube-scene {
+      width: 68px;
+      height: 68px;
+      perspective: 260px;
+    }
+    .viewcube {
+      width: 68px;
+      height: 68px;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.06s linear;
+    }
+    .vc-face {
+      position: absolute;
+      width: 68px;
+      height: 68px;
+      border: 1px solid #94a3b8;
+      background: linear-gradient(145deg, rgba(255,255,255,0.92), rgba(226,232,240,0.88));
+      color: #334155;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s ease, color 0.15s ease;
+      box-shadow: inset 0 0 8px rgba(15, 23, 42, 0.08);
+    }
+    .vc-face:hover {
+      background: rgba(6, 150, 215, 0.9);
+      color: #ffffff;
+      border-color: #0284c7;
+    }
+    .vc-front  { transform: rotateY(  0deg) translateZ(34px); }
+    .vc-back   { transform: rotateY(180deg) translateZ(34px); }
+    .vc-right  { transform: rotateY( 90deg) translateZ(34px); }
+    .vc-left   { transform: rotateY(-90deg) translateZ(34px); }
+    .vc-top    { transform: rotateX( 90deg) translateZ(34px); }
+    .vc-bottom { transform: rotateX(-90deg) translateZ(34px); }
+
+    /* EduToolsVTS Collapsible Tree Branch */
+    .tree-branch-content { overflow: hidden; transition: max-height 0.2s ease, opacity 0.2s ease; }
+    .tree-branch.collapsed .tree-branch-content { max-height: 0 !important; opacity: 0; pointer-events: none; }
+    .tree-branch.collapsed .tree-chevron { transform: rotate(-90deg); }
+    .tree-chevron { transition: transform 0.16s ease; }
+
+    /* Floating Viewer Panels */
+    .floating-panel {
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(8px);
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+      border-radius: 10px;
+    }
+
+    /* Measurement floating labels */
+    .measure-label {
+      position: absolute;
+      transform: translate(-50%, -130%);
+      background: #1d2228;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 5px;
+      border: 1px solid #0696d7;
+      pointer-events: none;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      z-index: 18;
+    }
+
+    input[type="range"].adsk-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      outline: none;
+    }
+    input[type="range"].adsk-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #0696d7;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+    }
+
+    .drawer-backdrop {
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(2px);
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter { animation: fadeUp 0.18s ease-out forwards; }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
+
+  <!-- TOP AUTODESK VIEWER HEADER (Clean White, Slim 48px) -->
+  <header class="h-12 bg-white border-b border-slate-200 flex items-center justify-between px-3 shrink-0 z-30 shadow-sm">
+    <!-- Left: Brand + Active Model Name -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-7 h-7 rounded bg-adsk-blue text-white flex items-center justify-center shrink-0 shadow-sm">
+        <i data-lucide="box" class="w-4 h-4"></i>
+      </div>
+      <div class="min-w-0 flex items-center gap-2">
+        <span class="font-bold text-sm text-slate-900 tracking-tight whitespace-nowrap">THF 3D Viewer</span>
+        <span class="text-slate-300 hidden sm:inline">|</span>
+        <span id="headerModelTitle" class="text-xs font-medium text-slate-600 truncate max-w-[140px] sm:max-w-[300px]">Đang tải...</span>
+        <span id="appVersionBadge" class="hidden md:inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">v1.0.0</span>
+      </div>
+    </div>
+
+    <!-- Center/Right Actions (Autodesk Viewer top bar style) -->
+    <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+      <button id="btnAdminUploadTop" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-adsk-blue hover:bg-adsk-hover text-white text-xs font-semibold transition-colors" title="Tải file 3D mới (.STL / .OBJ)">
+        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">Tải model</span>
+      </button>
+
+      <button id="btnOtaTop" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold transition-colors" title="Cập nhật ZIP OTA (EduToolsVTS)">
+        <i data-lucide="package" class="w-3.5 h-3.5"></i>
+        <span class="hidden md:inline">ZIP OTA</span>
+      </button>
+
+      <button id="btnShareLink" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors" title="Chia sẻ link xem công khai">
+        <i data-lucide="share-2" class="w-3.5 h-3.5 text-adsk-blue"></i>
+        <span class="hidden sm:inline">Chia sẻ</span>
+      </button>
+
+      <button id="btnScreenshotTop" class="inline-flex items-center justify-center p-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors" title="Chụp ảnh màn hình (PNG)">
+        <i data-lucide="camera" class="w-4 h-4"></i>
+      </button>
+
+      <button id="btnAuthTrigger" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors">
+        <i data-lucide="user-check" class="w-3.5 h-3.5 text-sky-400"></i>
+        <span id="authBtnText" class="hidden sm:inline">Admin Gmail</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN AREA: SLIM LEFT ICON RAIL + FULL-BLEED 3D VIEWPORT -->
+  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+    <!-- SLIM LEFT VERTICAL ICON RAIL (viewer.autodesk.com style) -->
+    <nav class="w-11 bg-white border-r border-slate-200 flex flex-col items-center py-1 shrink-0 z-20">
+      <button data-rail="views" class="rail-btn active" title="Thư viện Model 3D (Views)">
+        <i data-lucide="folder-kanban" class="w-4 h-4"></i>
+      </button>
+      <button data-rail="browser" class="rail-btn" title="Cây chi tiết (Model Browser)">
+        <i data-lucide="layers" class="w-4 h-4"></i>
+      </button>
+      <button data-rail="comments" class="rail-btn" title="Ghi chú / Bình luận (Comments)">
+        <i data-lucide="message-square" class="w-4 h-4"></i>
+      </button>
+      <div class="w-6 h-px bg-slate-200 my-1.5"></div>
+      <button id="railBtnProps" class="rail-btn" title="Thông số kỹ thuật (Properties)">
+        <i data-lucide="info" class="w-4 h-4"></i>
+      </button>
+      <button id="railBtnColors" class="rail-btn" title="Màu sắc & Vật liệu (Appearance)">
+        <i data-lucide="palette" class="w-4 h-4"></i>
+      </button>
+      <div class="flex-1"></div>
+      <button id="railBtnSettings" class="rail-btn" title="Cài đặt hiển thị & Hệ thống">
+        <i data-lucide="settings" class="w-4 h-4"></i>
+      </button>
+    </nav>
+
+    <!-- FULL-BLEED 3D VIEWPORT -->
+    <main id="viewportWrapper" class="flex-1 relative min-w-0 min-h-0 overflow-hidden">
+      <canvas id="viewportCanvas"></canvas>
+
+      <!-- 3D Measurement Overlay Labels -->
+      <div id="measureLabelsLayer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+      <!-- FLOATING LEFT DRAWER PANEL (Overlays canvas cleanly like viewer.autodesk.com) -->
+      <div id="leftFloatingPanel" class="floating-panel absolute top-3 left-3 bottom-20 w-72 max-w-[calc(100%-24px)] z-20 flex flex-col overflow-hidden">
+        <!-- Drawer Header -->
+        <div class="px-3 py-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/90 shrink-0">
+          <div class="flex items-center gap-1.5">
+            <span id="leftPanelTitle" class="text-xs font-bold text-slate-800 uppercase tracking-wide">Thư viện Model 3D</span>
+          </div>
+          <button id="btnCloseLeftPanel" class="p-1 rounded hover:bg-slate-200 text-slate-500" title="Thu gọn bảng">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- PANEL 1: MODEL LIBRARY (EduToolsVTS Folder Tree) -->
+        <div id="panelViews" class="flex-1 flex flex-col min-h-0">
+          <div class="p-2 border-b border-slate-100 space-y-2 shrink-0">
+            <div class="relative">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+              <input id="searchModelsInput" type="text" placeholder="Tìm tên máy, mã bản vẽ..." class="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:border-adsk-blue bg-slate-50 focus:bg-white" />
+            </div>
+            <div id="adminLibraryBar" class="hidden flex items-center gap-1.5">
+              <button id="btnOpenUploadModal" class="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-md bg-adsk-blue hover:bg-adsk-hover text-white text-[11px] font-semibold">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm file 3D
+              </button>
+              <button id="btnExportCatalog" title="Xuất danh mục JSON" class="p-1.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+          <div id="modelTreeContainer" class="flex-1 overflow-y-auto scrollbar-thin p-2 space-y-1.5"></div>
+          <div class="px-3 py-2 border-t border-slate-100 bg-slate-50 text-[11px] text-slate-500 flex items-center justify-between shrink-0">
+            <span><strong id="modelCountLabel" class="text-slate-800 tabular">0</strong> mô hình đã lưu</span>
+            <span id="modeBadgeShort" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Public</span>
+          </div>
+        </div>
+
+        <!-- PANEL 2: MODEL BROWSER (Part Hierarchy) -->
+        <div id="panelBrowser" class="hidden flex-1 flex-col min-h-0">
+          <div class="p-2 border-b border-slate-100 space-y-2 shrink-0">
+            <div class="flex items-center justify-between gap-1">
+              <button id="btnShowAllParts" class="flex-1 text-[11px] py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">Hiện tất cả</button>
+              <button id="btnIsolateSelected" class="flex-1 text-[11px] py-1 rounded bg-sky-50 hover:bg-sky-100 text-adsk-blue font-semibold">Cô lập</button>
+            </div>
+            <div class="relative">
+              <i data-lucide="filter" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+              <input id="searchPartsInput" type="text" placeholder="Lọc tên chi tiết..." class="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:border-adsk-blue bg-slate-50 focus:bg-white" />
+            </div>
+          </div>
+          <div id="partsTreeContainer" class="flex-1 overflow-y-auto scrollbar-thin p-2 space-y-1"></div>
+          <div class="px-3 py-2 border-t border-slate-100 bg-slate-50 text-[11px] text-slate-600 flex items-center justify-between shrink-0">
+            <span>Hiển thị: <strong id="visiblePartsCount" class="tabular text-slate-900">0/0</strong></span>
+            <span id="selectedPartShort" class="truncate max-w-[120px] text-slate-500">Chưa chọn</span>
+          </div>
+        </div>
+
+        <!-- PANEL 3: COMMENTS (viewer.autodesk.com style) -->
+        <div id="panelComments" class="hidden flex-1 flex-col min-h-0">
+          <div id="commentsList" class="flex-1 overflow-y-auto scrollbar-thin p-2.5 space-y-2"></div>
+          <div class="p-2.5 border-t border-slate-200 bg-slate-50 space-y-1.5 shrink-0">
+            <textarea id="commentInput" rows="2" placeholder="Nhập ghi chú về chi tiết hoặc bản vẽ..." class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md resize-none focus:outline-none focus:border-adsk-blue bg-white"></textarea>
+            <button id="btnAddComment" class="w-full py-1.5 rounded-md bg-adsk-blue hover:bg-adsk-hover text-white text-xs font-semibold">Gửi ghi chú</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FLOATING RIGHT PANEL: PROPERTIES / COLOR / MEASURE / SETTINGS -->
+      <div id="rightFloatingPanel" class="hidden floating-panel absolute top-3 right-28 sm:right-32 bottom-auto max-h-[calc(100%-96px)] w-72 sm:w-80 max-w-[calc(100%-24px)] z-20 flex flex-col overflow-hidden">
+        <div class="px-3 py-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/90 shrink-0">
+          <span id="rightPanelTitle" class="text-xs font-bold text-slate-800 uppercase tracking-wide">Thông số (Properties)</span>
+          <button id="btnCloseRightPanel" class="p-1 rounded hover:bg-slate-200 text-slate-500" title="Đóng">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- TAB: PROPERTIES -->
+        <div id="rPanelProps" class="p-3 overflow-y-auto scrollbar-thin space-y-3">
+          <div class="rounded-lg border border-slate-200 bg-slate-50/80 p-2.5 space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div id="propModelName" class="font-bold text-xs text-slate-900">-</div>
+                <div id="propModelMeta" class="text-[11px] text-slate-500">-</div>
+              </div>
+              <span id="propFormatBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-adsk-blue">ASM</span>
+            </div>
+            <p id="propModelDesc" class="text-[11px] text-slate-600 leading-relaxed"></p>
+            <div class="grid grid-cols-3 gap-1 pt-1 text-center">
+              <div class="bg-white rounded border border-slate-200 p-1">
+                <div class="text-[9px] text-slate-400">Dài (X)</div>
+                <div id="propDimX" class="text-[11px] font-bold text-slate-800 tabular">-</div>
+              </div>
+              <div class="bg-white rounded border border-slate-200 p-1">
+                <div class="text-[9px] text-slate-400">Cao (Y)</div>
+                <div id="propDimY" class="text-[11px] font-bold text-slate-800 tabular">-</div>
+              </div>
+              <div class="bg-white rounded border border-slate-200 p-1">
+                <div class="text-[9px] text-slate-400">Rộng (Z)</div>
+                <div id="propDimZ" class="text-[11px] font-bold text-slate-800 tabular">-</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-lg border border-slate-200 bg-white p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Chi tiết đang chọn</span>
+              <button id="btnClearPartSelection" class="hidden text-[10px] text-adsk-blue hover:underline font-medium">Bỏ chọn</button>
+            </div>
+            <div id="selectedPartDetails" class="text-xs text-slate-600 space-y-1">
+              <p class="text-[11px] text-slate-400 italic py-1">Nhấn vào chi tiết trên mô hình hoặc trong Model Browser.</p>
+            </div>
+          </div>
+
+          <div class="space-y-1 text-xs border-t border-slate-100 pt-2">
+            <div class="flex justify-between"><span class="text-slate-500">Tổng số chi tiết</span><span id="statPartCount" class="font-semibold tabular">0</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Đa giác (Triangles)</span><span id="statTriCount" class="font-semibold tabular">0</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Khối lượng ước tính</span><span id="statWeight" class="font-semibold text-adsk-blue tabular">0 kg</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Cập nhật</span><span id="statUpdated" class="font-medium">-</span></div>
+          </div>
+
+          <div id="adminModelActions" class="hidden rounded-lg border border-amber-200 bg-amber-50 p-2.5 space-y-1.5">
+            <div class="text-[10px] font-bold text-amber-800 uppercase">Quản trị Admin</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btnEditModelMeta" class="py-1.5 rounded bg-white border border-amber-300 text-amber-900 text-[11px] font-semibold hover:bg-amber-100">Sửa thông tin</button>
+              <button id="btnDeleteModel" class="py-1.5 rounded bg-rose-600 text-white text-[11px] font-semibold hover:bg-rose-700">Xóa model</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: COLORS & MATERIALS -->
+        <div id="rPanelColors" class="hidden p-3 overflow-y-auto scrollbar-thin space-y-3">
+          <div class="text-[11px] text-slate-700 bg-sky-50 border border-sky-100 rounded-md px-2.5 py-1.5">
+            Áp dụng cho: <strong id="colorTargetName" class="text-adsk-blue">Toàn bộ mô hình</strong>
+          </div>
+          <div>
+            <div class="text-[10px] font-bold uppercase text-slate-500 mb-1.5">Vật liệu kỹ thuật</div>
+            <div id="materialPresetsGrid" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+          <div>
+            <div class="text-[10px] font-bold uppercase text-slate-500 mb-1.5">Bảng màu nhanh</div>
+            <div id="colorSwatchesGrid" class="grid grid-cols-6 gap-1.5"></div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="customColorPicker" type="color" value="#0696d7" class="w-9 h-8 rounded border border-slate-200 cursor-pointer p-0.5" />
+            <input id="customColorHex" type="text" value="#0696D7" class="flex-1 px-2 py-1.5 text-xs border border-slate-200 rounded font-mono uppercase" />
+            <button id="btnApplyCustomColor" class="px-2.5 py-1.5 rounded bg-adsk-blue text-white text-xs font-semibold hover:bg-adsk-hover">Áp dụng</button>
+          </div>
+          <div class="space-y-1.5 pt-1 border-t border-slate-100">
+            <div class="flex justify-between text-[11px]"><span>Độ nhám (Roughness)</span><span id="roughnessVal" class="font-semibold tabular">0.35</span></div>
+            <input id="roughnessSlider" type="range" min="5" max="100" value="35" class="w-full adsk-slider" />
+            <div class="flex justify-between text-[11px]"><span>Ánh kim (Metalness)</span><span id="metalnessVal" class="font-semibold tabular">0.45</span></div>
+            <input id="metalnessSlider" type="range" min="0" max="100" value="45" class="w-full adsk-slider" />
+          </div>
+          <button id="btnResetColors" class="w-full py-1.5 rounded-md border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100">Khôi phục màu gốc</button>
+        </div>
+
+        <!-- TAB: MEASUREMENTS -->
+        <div id="rPanelMeasure" class="hidden p-3 overflow-y-auto scrollbar-thin space-y-2.5">
+          <div class="text-[11px] bg-sky-50 border border-sky-100 rounded-md p-2 flex items-center justify-between gap-2 text-slate-700">
+            <span>Nhấn 2 điểm trên 3D để đo (mm).</span>
+            <button id="btnActivateMeasureTab" class="px-2 py-1 rounded bg-adsk-blue text-white text-[10px] font-semibold shrink-0">Đo ngay</button>
+          </div>
+          <div id="measurementsList" class="space-y-1.5"></div>
+          <button id="btnClearAllMeasures" class="w-full py-1.5 rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold hidden">Xóa tất cả số đo</button>
+        </div>
+
+        <!-- TAB: SETTINGS -->
+        <div id="rPanelSettings" class="hidden p-3 overflow-y-auto scrollbar-thin space-y-3">
+          <div>
+            <div class="text-[10px] font-bold uppercase text-slate-500 mb-1.5">Màu nền (Environment)</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-bg="studio" class="bg-preset-btn py-1.5 rounded border text-xs font-semibold bg-adsk-blue text-white border-adsk-blue">Sáng</button>
+              <button data-bg="dark" class="bg-preset-btn py-1.5 rounded border text-xs font-semibold bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">Tối CAD</button>
+              <button data-bg="navy" class="bg-preset-btn py-1.5 rounded border text-xs font-semibold bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">Navy</button>
+            </div>
+          </div>
+          <div>
+            <div class="text-[10px] font-bold uppercase text-slate-500 mb-1.5">Chế độ hiển thị (Visual Style)</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-display="edges" class="display-mode-btn py-1.5 rounded text-[11px] font-semibold bg-adsk-blue text-white">Đặc+Cạnh</button>
+              <button data-display="shaded" class="display-mode-btn py-1.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">Đặc mịn</button>
+              <button data-display="wireframe" class="display-mode-btn py-1.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">Khung dây</button>
+            </div>
+          </div>
+          <div class="space-y-1.5 pt-1 border-t border-slate-100">
+            <div class="flex justify-between text-[11px]"><span>Độ đặc (X-Ray)</span><span id="xrayLabel" class="font-semibold tabular">100%</span></div>
+            <input id="xraySlider" type="range" min="15" max="100" value="100" class="w-full adsk-slider" />
+          </div>
+          <div class="flex items-center justify-between text-xs pt-1">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-700"><input id="toggleGridCheck" type="checkbox" checked class="accent-sky-600" /> Lưới sàn</label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-700"><input id="toggleAxesCheck" type="checkbox" checked class="accent-sky-600" /> Trục XYZ</label>
+          </div>
+          <div class="pt-2 border-t border-slate-100">
+            <button id="btnOpenOtaFromSettings" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5">
+              <i data-lucide="package" class="w-3.5 h-3.5 text-amber-400"></i> Cập nhật ZIP OTA &amp; Cloud
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AUTHENTIC 3D CSS VIEWCUBE (Top-Right of Viewport) -->
+      <div class="absolute top-6 right-7 z-10 flex flex-col items-center gap-1.5">
+        <div class="flex items-start gap-5">
+          <button id="btnCubeHome" title="Góc nhìn Isometric mặc định (0)" class="w-6 h-6 rounded bg-white/90 hover:bg-adsk-blue hover:text-white border border-slate-300 shadow-sm flex items-center justify-center text-slate-600 transition-colors">
+            <i data-lucide="home" class="w-3 h-3"></i>
+          </button>
+          <div class="viewcube-scene">
+            <div id="viewCube3D" class="viewcube">
+              <div data-view="front"  class="vc-face vc-front">TRƯỚC</div>
+              <div data-view="back"   class="vc-face vc-back">SAU</div>
+              <div data-view="right"  class="vc-face vc-right">PHẢI</div>
+              <div data-view="left"   class="vc-face vc-left">TRÁI</div>
+              <div data-view="top"    class="vc-face vc-top">TRÊN</div>
+              <div data-view="bottom" class="vc-face vc-bottom">DƯỚI</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACTIVE MEASURE BANNER -->
+      <div id="measureHintBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-adsk-dark text-white text-xs shadow-lg border border-adsk-blue/60">
+        <i data-lucide="ruler" class="w-3.5 h-3.5 text-sky-400"></i>
+        <span id="measureHintText">Chọn <strong>điểm 1</strong> trên mô hình để đo</span>
+        <button id="btnClearMeasuresQuick" class="ml-1 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[10px] font-semibold">Xóa đo</button>
+      </div>
+
+      <!-- COMPACT FLOATING POPOVER FOR EXPLODE / SECTION -->
+      <div id="floatingToolPanel" class="hidden fixed-panel floating-panel absolute bottom-16 left-1/2 -translate-x-1/2 p-3 w-[310px] sm:w-[340px] max-w-[calc(100%-24px)] z-20">
+        <div id="panelExplode" class="hidden space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5"><i data-lucide="unfold-horizontal" class="w-3.5 h-3.5 text-adsk-blue"></i> Explode Model</span>
+            <span id="explodeValueLabel" class="text-xs font-bold text-adsk-blue tabular">0%</span>
+          </div>
+          <input id="explodeSlider" type="range" min="0" max="100" value="0" class="w-full adsk-slider" />
+          <div class="flex items-center gap-2">
+            <button id="btnAutoExplode" class="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded bg-adsk-blue text-white text-xs font-semibold hover:bg-adsk-hover">
+              <i data-lucide="play" class="w-3 h-3"></i> Tự động phân rã
+            </button>
+            <button id="btnResetExplode" class="px-3 py-1.5 rounded border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-100">Thu gọn</button>
+          </div>
+        </div>
+
+        <div id="panelSection" class="hidden space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5"><i data-lucide="slice" class="w-3.5 h-3.5 text-adsk-blue"></i> Section Analysis</span>
+            <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer">
+              <input id="sectionEnableCheck" type="checkbox" class="accent-sky-600" /> Bật cắt
+            </label>
+          </div>
+          <div class="grid grid-cols-3 gap-1">
+            <button data-axis="x" class="section-axis-btn py-1 rounded text-xs font-semibold bg-adsk-blue text-white">Trục X</button>
+            <button data-axis="y" class="section-axis-btn py-1 rounded text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">Trục Y</button>
+            <button data-axis="z" class="section-axis-btn py-1 rounded text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">Trục Z</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="sectionSlider" type="range" min="0" max="100" value="50" class="flex-1 adsk-slider" />
+            <span id="sectionValueLabel" class="text-[11px] font-bold w-9 text-right tabular">50%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ICONIC AUTODESK VIEWER BOTTOM DARK TOOLBAR CAPSULE -->
+      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-16px)]">
+        <div class="adsk-toolbar rounded-lg px-1.5 py-1 flex items-center gap-0.5 overflow-x-auto scrollbar-thin">
+          <!-- Navigate group -->
+          <button id="toolOrbit" class="adsk-tool-btn active" title="Orbit — Xoay (Chuột trái)">
+            <i data-lucide="orbit" class="w-4 h-4"></i>
+          </button>
+          <button id="toolPan" class="adsk-tool-btn" title="Pan — Di chuyển khung nhìn">
+            <i data-lucide="hand" class="w-4 h-4"></i>
+          </button>
+          <button id="toolFit" class="adsk-tool-btn" title="Fit to View — Vừa khung hình (F)">
+            <i data-lucide="maximize-2" class="w-4 h-4"></i>
+          </button>
+
+          <div class="w-px h-6 bg-white/15 mx-1 shrink-0"></div>
+
+          <!-- Inspect & Measure group -->
+          <button id="toolMeasure" class="adsk-tool-btn" title="Measure — Đo khoảng cách 2 điểm (mm)">
+            <i data-lucide="ruler" class="w-4 h-4"></i>
+          </button>
+          <button id="toolExplode" class="adsk-tool-btn" title="Explode Model — Phân rã lắp ráp">
+            <i data-lucide="unfold-horizontal" class="w-4 h-4"></i>
+          </button>
+          <button id="toolSection" class="adsk-tool-btn" title="Section — Mặt cắt X/Y/Z">
+            <i data-lucide="slice" class="w-4 h-4"></i>
+          </button>
+          <button id="toolColors" class="adsk-tool-btn" title="Màu sắc & Vật liệu">
+            <i data-lucide="palette" class="w-4 h-4"></i>
+          </button>
+
+          <div class="w-px h-6 bg-white/15 mx-1 shrink-0"></div>
+
+          <!-- Panels & Display group -->
+          <button id="toolBrowser" class="adsk-tool-btn" title="Model Browser — Cây chi tiết">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+          </button>
+          <button id="toolProps" class="adsk-tool-btn" title="Properties — Thông số kỹ thuật">
+            <i data-lucide="info" class="w-4 h-4"></i>
+          </button>
+          <button id="toolSettings" class="adsk-tool-btn" title="Settings — Cài đặt hiển thị">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+          <button id="toolFullscreen" class="adsk-tool-btn" title="Fullscreen — Toàn màn hình">
+            <i data-lucide="expand" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL: ADMIN LOGIN (GMAIL) -->
+  <div id="modalAuth" class="hidden fixed inset-0 drawer-backdrop z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="bg-adsk-dark text-white px-5 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4 text-sky-400"></i>
+          <h3 class="font-bold text-sm">Quản trị viên (Gmail Admin)</h3>
+        </div>
+        <button data-close="modalAuth" class="p-1 rounded hover:bg-white/15"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <div id="authLoggedOutView" class="space-y-3">
+          <p class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3 leading-relaxed">
+            Tham chiếu kiến trúc <strong>EduToolsVTS</strong>. Chỉ Gmail trong danh sách Admin mới có quyền tải file 3D, sửa/xóa, quản lý và cập nhật gói ZIP OTA.
+          </p>
+          <div>
+            <label class="text-xs font-semibold text-slate-700 block mb-1">Email Google Admin</label>
+            <input id="adminEmailInput" type="email" value="ngocduy200199@gmail.com" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-adsk-blue" />
+          </div>
+          <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+            Trong bản xem trước này, đăng nhập Google OAuth thực chưa kết nối Firebase. Nhấn nút bên dưới để mở quyền Admin thử nghiệm.
+          </p>
+          <button id="btnConfirmAdminLogin" class="w-full py-2.5 rounded-lg bg-adsk-blue hover:bg-adsk-hover text-white text-sm font-semibold flex items-center justify-center gap-2">
+            <i data-lucide="log-in" class="w-4 h-4"></i> Đăng nhập Admin bằng Gmail
+          </button>
+        </div>
+        <div id="authLoggedInView" class="hidden space-y-3">
+          <div class="flex items-center gap-3 p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+            <div class="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-sm">A</div>
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-bold text-emerald-900">Đã xác thực Admin</div>
+              <div id="loggedInEmailText" class="text-xs text-emerald-700 truncate"></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnOpenOtaFromAuth" class="py-2 rounded-lg bg-slate-100 text-slate-800 hover:bg-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5">
+              <i data-lucide="package" class="w-3.5 h-3.5"></i> Cập nhật ZIP OTA
+            </button>
+            <button id="btnLogoutAdmin" class="py-2 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold flex items-center justify-center gap-1.5">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Đăng xuất
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: UPLOAD 3D MODEL -->
+  <div id="modalUpload" class="hidden fixed inset-0 drawer-backdrop z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
+      <div class="bg-adsk-dark text-white px-5 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="upload-cloud" class="w-4 h-4 text-sky-400"></i>
+          <h3 class="font-bold text-sm">Tải lên mô hình 3D (.STL / .OBJ)</h3>
+        </div>
+        <button data-close="modalUpload" class="p-1 rounded hover:bg-white/15"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-3 max-h-[80vh] overflow-y-auto scrollbar-thin">
+        <div id="dropzone3D" class="border-2 border-dashed border-slate-300 hover:border-adsk-blue rounded-xl p-5 text-center cursor-pointer bg-slate-50 transition-colors">
+          <i data-lucide="file-box" class="w-8 h-8 text-adsk-blue mx-auto mb-1.5"></i>
+          <div class="text-xs font-semibold text-slate-800">Kéo thả hoặc chọn file 3D (.STL / .OBJ)</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Xuất từ Autodesk Inventor (File → Export → CAD Format / STL)</div>
+          <input id="fileInput3D" type="file" accept=".stl,.obj" class="hidden" />
+          <div id="selectedFileName" class="mt-2 text-xs font-semibold text-adsk-blue hidden"></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-700 block mb-1">Tên mô hình *</label>
+            <input id="uploadName" type="text" placeholder="VD: Khung máy Inox 304" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-700 block mb-1">Mã bản vẽ</label>
+            <input id="uploadCode" type="text" placeholder="VD: INV-2027-01" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-700 block mb-1">Thư mục</label>
+            <select id="uploadCategory" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="Cụm cơ khí & Hộp số">Cụm cơ khí &amp; Hộp số</option>
+              <option value="Băng tải thực phẩm">Băng tải thực phẩm</option>
+              <option value="Truyền động tuyến tính">Truyền động tuyến tính</option>
+              <option value="Tải lên từ Inventor">Tải lên từ Inventor</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-700 block mb-1">Vật liệu chính</label>
+            <select id="uploadMaterial" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-700 block mb-1">Ghi chú kỹ thuật</label>
+          <textarea id="uploadDesc" rows="2" placeholder="Kích thước phủ bì, dung sai, ghi chú cho khách xem..." class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg resize-none"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button data-close="modalUpload" class="px-4 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold">Hủy</button>
+          <button id="btnSaveUploadModel" class="px-4 py-1.5 rounded-lg bg-adsk-blue hover:bg-adsk-hover text-white text-xs font-semibold">Lưu &amp; Tạo link</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT MODEL METADATA -->
+  <div id="modalEditMeta" class="hidden fixed inset-0 drawer-backdrop z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="bg-adsk-dark text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-bold text-sm">Chỉnh sửa thông tin mô hình</h3>
+        <button data-close="modalEditMeta" class="p-1 rounded hover:bg-white/15"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-3">
+        <input id="editMetaName" type="text" placeholder="Tên mô hình" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <input id="editMetaCode" type="text" placeholder="Mã bản vẽ" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+          <select id="editMetaCategory" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+            <option value="Cụm cơ khí & Hộp số">Cụm cơ khí &amp; Hộp số</option>
+            <option value="Băng tải thực phẩm">Băng tải thực phẩm</option>
+            <option value="Truyền động tuyến tính">Truyền động tuyến tính</option>
+            <option value="Tải lên từ Inventor">Tải lên từ Inventor</option>
+          </select>
+        </div>
+        <textarea id="editMetaDesc" rows="3" placeholder="Mô tả kỹ thuật..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg resize-none"></textarea>
+        <div class="flex justify-end gap-2">
+          <button data-close="modalEditMeta" class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold">Hủy</button>
+          <button id="btnSaveEditMeta" class="px-3.5 py-1.5 rounded-lg bg-adsk-blue text-white text-xs font-semibold hover:bg-adsk-hover">Cập nhật</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SHARE PUBLIC LINK -->
+  <div id="modalShare" class="hidden fixed inset-0 drawer-backdrop z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="bg-adsk-dark text-white px-5 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="link-2" class="w-4 h-4 text-sky-400"></i>
+          <h3 class="font-bold text-sm">Chia sẻ link xem 3D công khai</h3>
+        </div>
+        <button data-close="modalShare" class="p-1 rounded hover:bg-white/15"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-xs text-slate-600">Người có link này có thể mở xem, xoay, đo, phân rã và xem chi tiết <strong id="shareModelName" class="text-slate-900"></strong> mà không cần đăng nhập.</p>
+        <div class="flex items-center gap-2">
+          <input id="shareUrlInput" type="text" readonly class="flex-1 px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg" />
+          <button id="btnCopyShareUrl" class="px-3 py-2 rounded-lg bg-adsk-blue text-white text-xs font-semibold hover:bg-adsk-hover shrink-0">Sao chép</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDUTOOLSVTS OTA ZIP UPDATER -->
+  <div id="modalOta" class="hidden fixed inset-0 drawer-backdrop z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[86vh]">
+      <div class="bg-adsk-dark text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="package-check" class="w-4 h-4 text-amber-400"></i>
+          <h3 class="font-bold text-sm">Cập nhật ZIP OTA &amp; Cấu hình Cloud (EduToolsVTS Core)</h3>
+        </div>
+        <button data-close="modalOta" class="p-1 rounded hover:bg-white/15"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-2 border-b border-slate-200 bg-slate-50 flex gap-1 shrink-0 overflow-x-auto">
+        <button data-otatab="zip" class="ota-tab-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-adsk-blue text-white">Cập nhật ZIP OTA</button>
+        <button data-otatab="backups" class="ota-tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:bg-slate-200">Sao lưu &amp; Rollback</button>
+        <button data-otatab="firebase" class="ota-tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:bg-slate-200">Gmail Admin / Firebase</button>
+      </div>
+      <div class="p-5 overflow-y-auto scrollbar-thin flex-1 space-y-3.5">
+        <div id="otaTabZip" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <label class="p-2 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer flex items-center gap-2"><input type="radio" name="otaTarget" value="both" checked class="accent-sky-600" /> Cả Admin &amp; Khách</label>
+            <label class="p-2 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer flex items-center gap-2"><input type="radio" name="otaTarget" value="admin" class="accent-sky-600" /> Chỉ Admin</label>
+            <label class="p-2 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer flex items-center gap-2"><input type="radio" name="otaTarget" value="user" class="accent-sky-600" /> Chỉ Người xem</label>
+          </div>
+          <div id="zipDropzone" class="border-2 border-dashed border-slate-300 hover:border-adsk-blue rounded-xl p-5 text-center bg-slate-50 cursor-pointer">
+            <i data-lucide="folder-archive" class="w-8 h-8 text-adsk-blue mx-auto mb-1.5"></i>
+            <div class="text-xs font-semibold text-slate-800">Chọn file gói cập nhật .ZIP (chuẩn EduTools_AutoLoader)</div>
+            <div class="text-[11px] text-slate-500 mt-1">Tự đọc <code class="bg-slate-200 px-1 rounded">version.json</code>, <code class="bg-slate-200 px-1 rounded">index.html</code>, <code class="bg-slate-200 px-1 rounded">data/models.json</code></div>
+            <input id="zipFileInput" type="file" accept=".zip" class="hidden" />
+          </div>
+          <div id="zipInspectResult" class="hidden rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs space-y-1"></div>
+          <div class="flex items-center justify-between pt-1">
+            <button id="btnDownloadTemplateZip" class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold inline-flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Tải ZIP mẫu
+            </button>
+            <button id="btnApplyZipUpdate" disabled class="px-4 py-1.5 rounded-lg bg-adsk-blue text-white text-xs font-semibold opacity-50 cursor-not-allowed inline-flex items-center gap-1.5">
+              <i data-lucide="rocket" class="w-3.5 h-3.5"></i> Áp dụng cập nhật
+            </button>
+          </div>
+        </div>
+        <div id="otaTabBackups" class="hidden space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-600">Tự động lưu 5 bản trước khi cập nhật ZIP.</span>
+            <button id="btnCreateSnapshotNow" class="px-3 py-1.5 rounded-lg bg-sky-50 text-adsk-blue hover:bg-sky-100 text-xs font-semibold">Tạo bản sao lưu</button>
+          </div>
+          <div id="backupListContainer" class="space-y-2"></div>
+        </div>
+        <div id="otaTabFirebase" class="hidden space-y-3">
+          <div>
+            <label class="text-xs font-semibold text-slate-700 block mb-1">Danh sách Gmail Admin (mỗi dòng 1 email)</label>
+            <textarea id="allowlistTextarea" rows="2" class="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg"></textarea>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-700 block mb-1">Firebase Config JSON (khi triển khai public)</label>
+            <textarea id="firebaseConfigInput" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"..."}' class="w-full px-3 py-2 text-[11px] font-mono border border-slate-300 rounded-lg"></textarea>
+          </div>
+          <div class="flex justify-end">
+            <button id="btnSaveCloudConfig" class="px-4 py-1.5 rounded-lg bg-adsk-blue hover:bg-adsk-hover text-white text-xs font-semibold">Lưu cấu hình</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastContainer" class="fixed top-14 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const APP_STORAGE_KEY = 'duy3d_settings_v2';
+      const BACKUP_STORAGE_KEY = 'duy3d_backups_v2';
+      const COMMENTS_STORAGE_KEY = 'duy3d_comments_v2';
+      const DEFAULT_ADMIN_EMAIL = 'ngocduy200199@gmail.com';
+      const DB_NAME = 'Duy3DViewerDB';
+      const DB_STORE = 'models';
+
+      const MATERIAL_PRESETS = [
+        { id: 'inox304', name: 'Inox 304', color: '#dbe4ee', metalness: 0.45, roughness: 0.28, density: 7.93 },
+        { id: 'steel', name: 'Thép C45', color: '#8fa0b5', metalness: 0.42, roughness: 0.35, density: 7.85 },
+        { id: 'castiron', name: 'Gang xám', color: '#4c5866', metalness: 0.32, roughness: 0.62, density: 7.20 },
+        { id: 'aluminum', name: 'Nhôm anod', color: '#e8eef5', metalness: 0.35, roughness: 0.32, density: 2.70 },
+        { id: 'brass', name: 'Đồng thau', color: '#e2b54f', metalness: 0.45, roughness: 0.28, density: 8.50 },
+        { id: 'pom_blue', name: 'Nhựa POM xanh', color: '#0696d7', metalness: 0.05, roughness: 0.42, density: 1.41 },
+        { id: 'ind_navy', name: 'Sơn Navy', color: '#1b3b5c', metalness: 0.22, roughness: 0.44, density: 7.85 },
+        { id: 'safety_red', name: 'Đỏ an toàn', color: '#dc2626', metalness: 0.18, roughness: 0.38, density: 7.85 }
+      ];
+
+      const QUICK_COLORS = [
+        '#0696d7', '#142943', '#2563eb', '#14b8a6', '#16a34a', '#ca8a04',
+        '#ea580c', '#dc2626', '#475569', '#94a3b8', '#cbd5e1', '#f8fafc'
+      ];
+
+      const DEFAULT_SETTINGS = {
+        version: '1.0.0',
+        allowlist: [DEFAULT_ADMIN_EMAIL],
+        firebaseConfig: '',
+        bgTheme: 'studio'
+      };
+
+      const state = {
+        settings: loadJSON(APP_STORAGE_KEY, DEFAULT_SETTINGS),
+        comments: loadJSON(COMMENTS_STORAGE_KEY, {
+          'worm-gearbox-01': [
+            { author: 'Admin', text: 'Kiểm tra lại khe hở lắp nắp mặt bích trước & sau WP70-04/05.', time: '17/12/2026 09:30' }
+          ]
+        }),
+        isAdmin: false,
+        adminEmail: '',
+        models: [],
+        activeModelId: null,
+        activeParts: [],
+        selectedPartId: null,
+        hiddenPartIds: new Set(),
+        isolatedPartId: null,
+        tool: 'orbit', // orbit | pan | measure
+        displayMode: 'edges',
+        xrayOpacity: 1,
+        explodeFactor: 0,
+        isAutoExploding: false,
+        autoExplodeDir: 1,
+        sectionEnabled: false,
+        sectionAxis: 'x',
+        sectionValue: 50,
+        measurePoints: [],
+        measurements: [],
+        pendingUploadFile: null,
+        pendingZipMeta: null,
+        collapsedFolders: new Set(),
+        activeLeftRail: 'views',
+        activeRightPanel: null
+      };
+
+      function loadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) return Object.assign(Array.isArray(fallback) ? [] : {}, fallback, JSON.parse(raw));
+        } catch (e) {}
+        return JSON.parse(JSON.stringify(fallback));
+      }
+      function saveJSON(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+      }
+
+      // IndexedDB
+      let idb = null;
+      function openIDB() {
+        return new Promise((resolve) => {
+          try {
+            if (!window.indexedDB) { resolve(null); return; }
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = (ev) => {
+              const db = ev.target.result;
+              if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE, { keyPath: 'id' });
+            };
+            req.onsuccess = (ev) => { idb = ev.target.result; resolve(idb); };
+            req.onerror = () => resolve(null);
+          } catch (e) { resolve(null); }
+        });
+      }
+      function idbGetAll() {
+        return new Promise((resolve) => {
+          if (!idb) { resolve([]); return; }
+          try {
+            const req = idb.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => resolve([]);
+          } catch (e) { resolve([]); }
+        });
+      }
+      function idbPut(obj) {
+        return new Promise((resolve) => {
+          if (!idb) { resolve(false); return; }
+          try {
+            const tx = idb.transaction(DB_STORE, 'readwrite');
+            tx.objectStore(DB_STORE).put(obj);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (e) { resolve(false); }
+        });
+      }
+      function idbDelete(id) {
+        return new Promise((resolve) => {
+          if (!idb) { resolve(false); return; }
+          try {
+            const tx = idb.transaction(DB_STORE, 'readwrite');
+            tx.objectStore(DB_STORE).delete(id);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (e) { resolve(false); }
+        });
+      }
+
+      function showToast(msg, type = 'info') {
+        const box = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const cls = {
+          info: 'bg-adsk-dark text-white border-white/15',
+          success: 'bg-emerald-600 text-white border-emerald-400/30',
+          warn: 'bg-amber-500 text-slate-900 border-amber-300',
+          error: 'bg-rose-600 text-white border-rose-400/30'
+        };
+        el.className = `toast-enter pointer-events-auto px-3 py-2 rounded-lg shadow-lg border text-xs font-medium max-w-xs ${cls[type] || cls.info}`;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2800);
+      }
+      function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+      }
+      function formatNum(n, dec = 1) {
+        return Number.isFinite(n) ? n.toLocaleString('vi-VN', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : '0';
+      }
+      function getMaterialPreset(id) {
+        return MATERIAL_PRESETS.find((m) => m.id === id) || MATERIAL_PRESETS[0];
+      }
+
+      // ============================================================
+      // CLOUD SYNC: FIREBASE AUTH (GOOGLE) + FIRESTORE + STORAGE
+      // (Auto-activates when data/firebase-config.js or Admin config is provided)
+      // ============================================================
+      let fbAuth = null, fbDb = null, fbStorage = null, cloudReady = false;
+
+      function tryInitFirebase() {
+        try {
+          if (!window.firebase) return false;
+          let cfg = window.THF_FIREBASE_CONFIG || null;
+          if (!cfg && state.settings.firebaseConfig) {
+            cfg = JSON.parse(state.settings.firebaseConfig);
+          }
+          if (!cfg || !cfg.apiKey || !cfg.projectId || cfg.apiKey === 'PASTE_YOUR_API_KEY') return false;
+          if (!firebase.apps.length) firebase.initializeApp(cfg);
+          fbAuth = firebase.auth();
+          fbDb = firebase.firestore();
+          fbStorage = firebase.storage();
+          cloudReady = true;
+          fbAuth.onAuthStateChanged((user) => {
+            if (user && user.email) {
+              const email = user.email.toLowerCase();
+              const allowed = state.settings.allowlist.map((x) => x.toLowerCase()).includes(email);
+              if (allowed) {
+                state.isAdmin = true;
+                state.adminEmail = email;
+                syncAdminUI();
+              }
+            }
+          });
+          return true;
+        } catch (e) {
+          console.warn('Firebase init skipped:', e);
+          return false;
+        }
+      }
+
+      async function cloudFetchModels() {
+        if (!cloudReady || !fbDb) return [];
+        try {
+          const snap = await fbDb.collection('thf3d_models').orderBy('createdAt', 'desc').get();
+          return snap.docs.map((d) => Object.assign({ id: d.id, isCloud: true, isBuiltin: false }, d.data()));
+        } catch (e) {
+          return [];
+        }
+      }
+
+      async function cloudSaveModel(meta, file) {
+        if (!cloudReady || !fbDb || !fbStorage) return null;
+        const ref = fbStorage.ref().child(`thf3d_models/${meta.id}.${meta.format.toLowerCase()}`);
+        await ref.put(file);
+        const fileUrl = await ref.getDownloadURL();
+        const record = Object.assign({}, meta, { fileUrl, createdAt: Date.now() });
+        delete record.rawData;
+        await fbDb.collection('thf3d_models').doc(meta.id).set(record);
+        return record;
+      }
+
+      async function cloudDeleteModel(id, format) {
+        if (!cloudReady || !fbDb) return;
+        try { await fbDb.collection('thf3d_models').doc(id).delete(); } catch (e) {}
+        if (fbStorage && format) {
+          try { await fbStorage.ref().child(`thf3d_models/${id}.${format.toLowerCase()}`).delete(); } catch (e) {}
+        }
+      }
+
+      async function loadModelFromUrlIfNeeded(model) {
+        if (!model || !model.fileUrl || model.rawData) return;
+        try {
+          const resp = await fetch(model.fileUrl);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          if (model.format === 'STL') {
+            model.rawData = arrayBufferToBase64(await resp.arrayBuffer());
+          } else {
+            model.rawData = await resp.text();
+          }
+        } catch (e) {
+          showToast('Không tải được file 3D từ Cloud: ' + e.message, 'error');
+        }
+      }
+
+      // Built-in Inventor-style assemblies
+      const BUILTIN_MODELS = [
+        {
+          id: 'worm-gearbox-01',
+          code: 'GB-WP70-01',
+          name: 'Hộp giảm tốc trục vít WP70',
+          category: 'Cụm cơ khí & Hộp số',
+          format: 'ASM',
+          updatedAt: '17/12/2026',
+          description: 'Cụm hộp giảm tốc trục vít bánh vít lắp ghép hoàn chỉnh, gồm vỏ gang, nắp mặt bích trước/sau, trục vít thép C45, bánh vít đồng thau, ổ đỡ và chân đế.',
+          proceduralType: 'worm_gearbox',
+          isBuiltin: true
+        },
+        {
+          id: 'curved-conveyor-02',
+          code: 'BT-INOX-304',
+          name: 'Băng tải thực phẩm Inox 304',
+          category: 'Băng tải thực phẩm',
+          format: 'ASM',
+          updatedAt: '16/12/2026',
+          description: 'Cụm băng tải xích nhựa thực phẩm khung Inox 304 (40×40×3), động cơ giảm tốc 25W (4IK25GN), rulo chủ động/bị động, lan can dẫn hướng và tủ điện điều khiển.',
+          proceduralType: 'food_conveyor',
+          isBuiltin: true
+        },
+        {
+          id: 'linear-actuator-03',
+          code: 'TT-SFU1204',
+          name: 'Cụm vít me bi dẫn hướng LRW15',
+          category: 'Truyền động tuyến tính',
+          format: 'ASM',
+          updatedAt: '15/12/2026',
+          description: 'Cụm trượt dẫn hướng chính xác dùng 2 ray LRW15, trục vít me bi SFU1204, gối đỡ BK10/BF10, khớp nối mềm và động cơ bước NEMA 17.',
+          proceduralType: 'linear_actuator',
+          isBuiltin: true
+        }
+      ];
+
+      // ============================================================
+      // THREE.JS VIEWPORT (Transparent alpha so CSS Autodesk gradient shows!)
+      // ============================================================
+      const canvas = document.getElementById('viewportCanvas');
+      const viewportWrap = document.getElementById('viewportWrapper');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.localClippingEnabled = true;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 8000);
+
+      // Balanced studio CAD lighting
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.72);
+      scene.add(hemiLight);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.28));
+
+      const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.78);
+      dirLight1.position.set(240, 360, 260);
+      dirLight1.castShadow = true;
+      dirLight1.shadow.mapSize.set(1024, 1024);
+      scene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0xdbeafe, 0.45);
+      dirLight2.position.set(-260, 160, -220);
+      scene.add(dirLight2);
+
+      const gridHelper = new THREE.GridHelper(640, 24, 0x94a3b8, 0xcbd5e1);
+      gridHelper.material.transparent = true;
+      gridHelper.material.opacity = 0.55;
+      scene.add(gridHelper);
+      const axesHelper = new THREE.AxesHelper(120);
+      scene.add(axesHelper);
+
+      const modelGroup = new THREE.Group();
+      scene.add(modelGroup);
+      const measureGroup = new THREE.Group();
+      scene.add(measureGroup);
+      const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+
+      const orbit = {
+        target: new THREE.Vector3(0, 60, 0),
+        radius: 440,
+        theta: Math.PI / 4.2,
+        phi: Math.PI / 3.0,
+        minRadius: 20,
+        maxRadius: 2500,
+        isDragging: false,
+        dragMode: 'rotate',
+        lastX: 0,
+        lastY: 0,
+        movedDist: 0,
+        pinchDist: 0
+      };
+
+      const viewCubeEl = document.getElementById('viewCube3D');
+
+      function updateCameraTransform() {
+        const sinPhi = Math.sin(orbit.phi);
+        camera.position.set(
+          orbit.target.x + orbit.radius * sinPhi * Math.sin(orbit.theta),
+          orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+          orbit.target.z + orbit.radius * sinPhi * Math.cos(orbit.theta)
+        );
+        camera.lookAt(orbit.target);
+
+        // Sync real 3D CSS ViewCube rotation with Three.js camera
+        const rotX = -((Math.PI / 2) - orbit.phi) * (180 / Math.PI);
+        const rotY = -(orbit.theta) * (180 / Math.PI);
+        if (viewCubeEl) {
+          viewCubeEl.style.transform = `rotateX(${rotX.toFixed(1)}deg) rotateY(${rotY.toFixed(1)}deg)`;
+        }
+      }
+
+      function applyBackgroundTheme(theme) {
+        state.settings.bgTheme = theme;
+        saveJSON(APP_STORAGE_KEY, state.settings);
+        viewportWrap.classList.remove('theme-dark', 'theme-navy');
+        if (theme === 'dark') {
+          viewportWrap.classList.add('theme-dark');
+          gridHelper.material.color.setHex(0x64748b);
+        } else if (theme === 'navy') {
+          viewportWrap.classList.add('theme-navy');
+          gridHelper.material.color.setHex(0x38bdf8);
+        } else {
+          gridHelper.material.color.setHex(0x94a3b8);
+        }
+        document.querySelectorAll('.bg-preset-btn').forEach((b) => {
+          const active = b.dataset.bg === theme;
+          b.className = `bg-preset-btn py-1.5 rounded border text-xs font-semibold ${active ? 'bg-adsk-blue text-white border-adsk-blue' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}`;
+        });
+      }
+
+      function resizeViewport() {
+        const w = viewportWrap.clientWidth || 640;
+        const h = viewportWrap.clientHeight || 480;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+        updateMeasureLabelsPositions();
+      }
+      window.addEventListener('resize', resizeViewport);
+
+      // Procedural builders
+      function makeMeshPart(geom, opts) {
+        const preset = getMaterialPreset(opts.materialId || 'steel');
+        const mat = new THREE.MeshStandardMaterial({
+          color: opts.color || preset.color,
+          metalness: opts.metalness != null ? opts.metalness : preset.metalness,
+          roughness: opts.roughness != null ? opts.roughness : preset.roughness,
+          transparent: true,
+          opacity: state.xrayOpacity,
+          side: THREE.DoubleSide
+        });
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.position.set(opts.x || 0, opts.y || 0, opts.z || 0);
+        if (opts.rx) mesh.rotation.x = opts.rx;
+        if (opts.ry) mesh.rotation.y = opts.ry;
+        if (opts.rz) mesh.rotation.z = opts.rz;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+
+        const edges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geom, 24),
+          new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.42 })
+        );
+        edges.visible = (state.displayMode === 'edges');
+        mesh.add(edges);
+
+        geom.computeBoundingBox();
+        const size = new THREE.Vector3();
+        geom.boundingBox.getSize(size);
+        const tris = geom.index ? geom.index.count / 3 : (geom.attributes.position ? geom.attributes.position.count / 3 : 0);
+        const volCm3 = Math.max(0.5, (size.x * size.y * size.z * 0.62) / 1000);
+        const part = {
+          id: opts.id,
+          name: opts.name,
+          code: opts.code || opts.id.toUpperCase(),
+          materialId: preset.id,
+          origColor: opts.color || preset.color,
+          color: opts.color || preset.color,
+          mesh,
+          edges,
+          origPos: mesh.position.clone(),
+          explodeVec: new THREE.Vector3(opts.ex || 0, opts.ey || 0, opts.ez || 0),
+          tris: Math.round(tris),
+          volumeCm3: volCm3,
+          weightKg: (volCm3 * preset.density) / 1000,
+          dimensions: size
+        };
+        mesh.userData.partId = part.id;
+        return part;
+      }
+
+      function buildWormGearbox() {
+        const p = [];
+        p.push(makeMeshPart(new THREE.BoxGeometry(160, 14, 130), { id: 'gb-base', name: 'Chân đế lắp đặt', code: 'WP70-01', materialId: 'castiron', y: 7, ey: -55 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(120, 110, 96), { id: 'gb-body', name: 'Vỏ hộp gang đúc', code: 'WP70-02', materialId: 'ind_navy', y: 69 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(12, 12, 18, 20), { id: 'gb-breather', name: 'Nút thông hơi dầu', code: 'WP70-03', materialId: 'brass', y: 132, ey: 65 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(44, 44, 14, 32), { id: 'gb-cov-f', name: 'Nắp mặt bích trước', code: 'WP70-04', materialId: 'castiron', y: 69, z: 54, rx: Math.PI / 2, ez: 70 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(44, 44, 14, 32), { id: 'gb-cov-b', name: 'Nắp mặt bích sau', code: 'WP70-05', materialId: 'castiron', y: 69, z: -54, rx: Math.PI / 2, ez: -70 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(14, 14, 190, 24), { id: 'gb-out-shaft', name: 'Trục ra (Output Ø28)', code: 'WP70-06', materialId: 'steel', y: 69, rx: Math.PI / 2, ez: 120 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(36, 36, 26, 32), { id: 'gb-wheel', name: 'Bánh vít đồng thau', code: 'WP70-07', materialId: 'brass', y: 69, rx: Math.PI / 2, ey: 25, ez: 35 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(11, 11, 220, 24), { id: 'gb-in-shaft', name: 'Trục vít chủ động (Ø22)', code: 'WP70-08', materialId: 'inox304', x: 18, y: 100, rz: Math.PI / 2, ex: 95, ey: 20 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(28, 28, 16, 28), { id: 'gb-flange-r', name: 'Ổ đỡ trục vít phải', code: 'WP70-09', materialId: 'aluminum', x: 66, y: 100, rz: Math.PI / 2, ex: 55 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(28, 28, 16, 28), { id: 'gb-flange-l', name: 'Ổ đỡ trục vít trái', code: 'WP70-10', materialId: 'aluminum', x: -66, y: 100, rz: Math.PI / 2, ex: -65 }));
+        [[-66, -50], [66, -50], [-66, 50], [66, 50]].forEach(([bx, bz], i) => {
+          p.push(makeMeshPart(new THREE.CylinderGeometry(6, 6, 12, 6), { id: `gb-bolt-${i}`, name: `Bu-lông M10 #${i + 1}`, code: 'M10x30', materialId: 'inox304', x: bx, y: 18, z: bz, ex: bx * 0.4, ey: 35, ez: bz * 0.4 }));
+        });
+        return p;
+      }
+
+      function buildFoodConveyor() {
+        const p = [];
+        p.push(makeMeshPart(new THREE.BoxGeometry(360, 26, 8), { id: 'cv-rail-f', name: 'Thanh sườn trước Inox 304', code: 'CV-01', materialId: 'inox304', y: 110, z: 48, ez: 55 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(360, 26, 8), { id: 'cv-rail-b', name: 'Thanh sườn sau Inox 304', code: 'CV-02', materialId: 'inox304', y: 110, z: -48, ez: -55 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(350, 10, 86), { id: 'cv-belt', name: 'Xích nhựa thực phẩm', code: 'CV-03', materialId: 'pom_blue', y: 118, ey: 55 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(340, 8, 4), { id: 'cv-guide-f', name: 'Lan can dẫn hướng trước', code: 'CV-04', materialId: 'aluminum', y: 138, z: 40, ey: 80, ez: 35 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(340, 8, 4), { id: 'cv-guide-b', name: 'Lan can dẫn hướng sau', code: 'CV-05', materialId: 'aluminum', y: 138, z: -40, ey: 80, ez: -35 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(16, 16, 94, 24), { id: 'cv-rol-r', name: 'Rulo chủ động', code: 'CV-06', materialId: 'steel', x: 175, y: 110, rx: Math.PI / 2, ex: 65 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(16, 16, 94, 24), { id: 'cv-rol-l', name: 'Rulo bị động', code: 'CV-07', materialId: 'steel', x: -175, y: 110, rx: Math.PI / 2, ex: -65 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(20, 20, 62, 24), { id: 'cv-motor', name: 'Động cơ giảm tốc 25W', code: '4IK25GN', materialId: 'ind_navy', x: 175, y: 110, z: 80, rx: Math.PI / 2, ex: 65, ez: 95 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(58, 72, 32), { id: 'cv-cabinet', name: 'Tủ điện Inox', code: 'CV-EL-01', materialId: 'inox304', x: 75, y: 58, z: 68, ez: 85 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(6, 6, 8, 16), { id: 'cv-estop', name: 'Nút dừng khẩn cấp E-Stop', code: 'ES-22', materialId: 'safety_red', x: 75, y: 74, z: 86, rx: Math.PI / 2, ez: 115 }));
+        [[-135, -42], [135, -42], [-135, 42], [135, 42]].forEach(([lx, lz], i) => {
+          p.push(makeMeshPart(new THREE.BoxGeometry(12, 102, 12), { id: `cv-leg-${i}`, name: `Chân trụ 40x40 #${i + 1}`, code: `LEG-${i + 1}`, materialId: 'inox304', x: lx, y: 52, z: lz, ex: lx * 0.25, ey: -45, ez: lz * 0.6 }));
+          p.push(makeMeshPart(new THREE.CylinderGeometry(12, 14, 6, 18), { id: `cv-foot-${i}`, name: `Chân tăng chỉnh #${i + 1}`, code: 'FT-M12', materialId: 'castiron', x: lx, y: 3, z: lz, ex: lx * 0.25, ey: -75, ez: lz * 0.6 }));
+        });
+        p.push(makeMeshPart(new THREE.BoxGeometry(270, 8, 8), { id: 'cv-brace-b', name: 'Thanh giằng sau', code: 'BR-01', materialId: 'inox304', y: 36, z: -42, ey: -35, ez: -40 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(270, 8, 8), { id: 'cv-brace-f', name: 'Thanh giằng trước', code: 'BR-02', materialId: 'inox304', y: 36, z: 42, ey: -35, ez: 40 }));
+        return p;
+      }
+
+      function buildLinearActuator() {
+        const p = [];
+        p.push(makeMeshPart(new THREE.BoxGeometry(340, 22, 106), { id: 'la-base', name: 'Đế nhôm định hình', code: 'LA-01', materialId: 'aluminum', y: 11, ey: -45 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(310, 10, 12), { id: 'la-rail-1', name: 'Ray trượt LRW15 (1)', code: 'LRW15-A', materialId: 'steel', y: 27, z: -34, ey: -10, ez: -40 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(310, 10, 12), { id: 'la-rail-2', name: 'Ray trượt LRW15 (2)', code: 'LRW15-B', materialId: 'steel', y: 27, z: 34, ey: -10, ez: 40 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(8, 8, 330, 20), { id: 'la-screw', name: 'Vít me bi SFU1204', code: 'SFU1204', materialId: 'inox304', y: 38, rz: Math.PI / 2, ey: 18 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(16, 16, 34, 24), { id: 'la-nut', name: 'Đai ốc bi SFU1204', code: 'NUT-1204', materialId: 'brass', x: 25, y: 38, rz: Math.PI / 2, ey: 48 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(24, 48, 56), { id: 'la-bk10', name: 'Gối đỡ BK10', code: 'BK10', materialId: 'castiron', x: -158, y: 40, ex: -65 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(22, 48, 56), { id: 'la-bf10', name: 'Gối đỡ BF10', code: 'BF10', materialId: 'castiron', x: 158, y: 40, ex: 65 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(84, 14, 98), { id: 'la-plate', name: 'Bàn trượt CNC', code: 'LA-CAR', materialId: 'pom_blue', x: 25, y: 60, ey: 95 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(52, 16, 26), { id: 'la-blk-1', name: 'Con trượt LRW15 (1)', code: 'BLK-1', materialId: 'safety_red', x: 25, y: 41, z: -34, ey: 55, ez: -40 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(52, 16, 26), { id: 'la-blk-2', name: 'Con trượt LRW15 (2)', code: 'BLK-2', materialId: 'safety_red', x: 25, y: 41, z: 34, ey: 55, ez: 40 }));
+        p.push(makeMeshPart(new THREE.CylinderGeometry(12, 12, 30, 20), { id: 'la-coup', name: 'Khớp nối mềm D25', code: 'CP-25', materialId: 'brass', x: -186, y: 38, rz: Math.PI / 2, ex: -105 }));
+        p.push(makeMeshPart(new THREE.BoxGeometry(48, 44, 44), { id: 'la-motor', name: 'Động cơ bước NEMA 17', code: '42HS48', materialId: 'ind_navy', x: -226, y: 38, ex: -155 }));
+        return p;
+      }
+
+      // STL & OBJ parsers
+      function parseSTL(buffer) {
+        const dv = new DataView(buffer);
+        const isBinary = buffer.byteLength >= 84 && (84 + dv.getUint32(80, true) * 50) === buffer.byteLength;
+        const vertices = [];
+        if (isBinary) {
+          const triCount = dv.getUint32(80, true);
+          for (let i = 0; i < triCount; i++) {
+            const base = 84 + i * 50;
+            for (let v = 0; v < 3; v++) {
+              const vo = base + 12 + v * 12;
+              vertices.push(dv.getFloat32(vo, true), dv.getFloat32(vo + 4, true), dv.getFloat32(vo + 8, true));
+            }
+          }
+        } else {
+          const text = new TextDecoder().decode(buffer);
+          const re = /vertex\s+([+\-\deE.]+)\s+([+\-\deE.]+)\s+([+\-\deE.]+)/g;
+          let m;
+          while ((m = re.exec(text)) !== null) vertices.push(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]));
+        }
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+        geom.computeVertexNormals();
+        return geom;
+      }
+
+      function parseOBJ(text) {
+        const v = [], pos = [];
+        for (const raw of text.split(/\r?\n/)) {
+          const line = raw.trim();
+          if (line.startsWith('v ')) {
+            const p = line.split(/\s+/);
+            v.push([parseFloat(p[1]), parseFloat(p[2]), parseFloat(p[3])]);
+          } else if (line.startsWith('f ')) {
+            const idx = line.split(/\s+/).slice(1).map((x) => { const i = parseInt(x.split('/')[0], 10); return i < 0 ? v.length + i : i - 1; });
+            for (let i = 1; i < idx.length - 1; i++) {
+              const a = v[idx[0]], b = v[idx[i]], c = v[idx[i + 1]];
+              if (a && b && c) pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+            }
+          }
+        }
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geom.computeVertexNormals();
+        return geom;
+      }
+
+      function clearCurrentSceneModel() {
+        clearMeasurements();
+        while (modelGroup.children.length > 0) {
+          const ch = modelGroup.children[0];
+          modelGroup.remove(ch);
+          if (ch.geometry) ch.geometry.dispose();
+          if (ch.material) ch.material.dispose();
+        }
+        state.activeParts = [];
+        state.selectedPartId = null;
+        state.hiddenPartIds.clear();
+        state.isolatedPartId = null;
+        state.explodeFactor = 0;
+        state.isAutoExploding = false;
+        document.getElementById('explodeSlider').value = 0;
+        document.getElementById('explodeValueLabel').textContent = '0%';
+      }
+
+      async function loadModelById(modelId) {
+        const model = state.models.find((m) => m.id === modelId) || state.models[0];
+        if (!model) return;
+        if (model.fileUrl && !model.rawData) {
+          document.getElementById('headerModelTitle').textContent = 'Đang tải ' + model.name + '...';
+          await loadModelFromUrlIfNeeded(model);
+        }
+        state.activeModelId = model.id;
+        clearCurrentSceneModel();
+
+        let parts = [];
+        if (model.proceduralType === 'worm_gearbox') parts = buildWormGearbox();
+        else if (model.proceduralType === 'food_conveyor') parts = buildFoodConveyor();
+        else if (model.proceduralType === 'linear_actuator') parts = buildLinearActuator();
+        else if (model.rawData && model.format === 'STL') {
+          const geom = parseSTL(base64ToArrayBuffer(model.rawData));
+          geom.center(); geom.computeBoundingBox();
+          const h = geom.boundingBox.max.y - geom.boundingBox.min.y;
+          parts = [makeMeshPart(geom, { id: 'up-stl', name: model.name, code: model.code, materialId: model.materialId || 'inox304', y: h / 2 })];
+        } else if (model.rawData && model.format === 'OBJ') {
+          const geom = parseOBJ(model.rawData);
+          geom.center(); geom.computeBoundingBox();
+          const h = geom.boundingBox.max.y - geom.boundingBox.min.y;
+          parts = [makeMeshPart(geom, { id: 'up-obj', name: model.name, code: model.code, materialId: model.materialId || 'steel', y: h / 2 })];
+        }
+
+        state.activeParts = parts;
+        parts.forEach((pt) => modelGroup.add(pt.mesh));
+        document.getElementById('headerModelTitle').textContent = `${model.name} (${model.code})`;
+
+        applyDisplayMode(state.displayMode);
+        applySectionPlane();
+        fitCameraToModel();
+        renderModelTree();
+        renderPartsTree();
+        renderPropertiesPanel();
+        renderComments();
+      }
+
+      function fitCameraToModel() {
+        const box = new THREE.Box3().setFromObject(modelGroup);
+        if (box.isEmpty()) return;
+        const size = new THREE.Vector3(), center = new THREE.Vector3();
+        box.getSize(size); box.getCenter(center);
+        orbit.target.copy(center);
+        orbit.radius = Math.max(size.x, size.y, size.z, 20) * 2.1;
+        orbit.theta = Math.PI / 4.2;
+        orbit.phi = Math.PI / 3.0;
+        updateCameraTransform();
+      }
+
+      function setStandardView(view) {
+        const map = {
+          front: { theta: 0, phi: Math.PI / 2 - 0.02 },
+          back:  { theta: Math.PI, phi: Math.PI / 2 - 0.02 },
+          right: { theta: Math.PI / 2, phi: Math.PI / 2 - 0.02 },
+          left:  { theta: -Math.PI / 2, phi: Math.PI / 2 - 0.02 },
+          top:   { theta: 0, phi: 0.08 },
+          bottom:{ theta: 0, phi: Math.PI - 0.08 }
+        };
+        if (map[view]) {
+          orbit.theta = map[view].theta;
+          orbit.phi = map[view].phi;
+          updateCameraTransform();
+        }
+      }
+
+      function applyDisplayMode(mode) {
+        state.displayMode = mode;
+        state.activeParts.forEach((pt) => {
+          pt.mesh.material.wireframe = (mode === 'wireframe');
+          pt.mesh.material.opacity = state.xrayOpacity;
+          pt.mesh.material.transparent = state.xrayOpacity < 0.99;
+          pt.edges.visible = (mode === 'edges');
+        });
+        document.querySelectorAll('.display-mode-btn').forEach((btn) => {
+          const active = btn.dataset.display === mode;
+          btn.className = `display-mode-btn py-1.5 rounded text-[11px] font-semibold ${active ? 'bg-adsk-blue text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+        });
+      }
+
+      function applyExplode(pct) {
+        state.explodeFactor = pct / 100;
+        document.getElementById('explodeValueLabel').textContent = `${Math.round(pct)}%`;
+        state.activeParts.forEach((pt) => pt.mesh.position.copy(pt.origPos).addScaledVector(pt.explodeVec, state.explodeFactor));
+      }
+
+      function applySectionPlane() {
+        const box = new THREE.Box3().setFromObject(modelGroup);
+        if (box.isEmpty()) return;
+        const pos = box.min[state.sectionAxis] + (box.max[state.sectionAxis] - box.min[state.sectionAxis]) * (state.sectionValue / 100);
+        if (state.sectionAxis === 'x') clipPlane.set(new THREE.Vector3(-1, 0, 0), pos);
+        if (state.sectionAxis === 'y') clipPlane.set(new THREE.Vector3(0, -1, 0), pos);
+        if (state.sectionAxis === 'z') clipPlane.set(new THREE.Vector3(0, 0, -1), pos);
+        const planes = state.sectionEnabled ? [clipPlane] : [];
+        state.activeParts.forEach((pt) => { pt.mesh.material.clippingPlanes = planes; pt.mesh.material.needsUpdate = true; });
+      }
+
+      function updatePartVisibilityAndHighlight() {
+        state.activeParts.forEach((pt) => {
+          pt.mesh.visible = !state.hiddenPartIds.has(pt.id) && (!state.isolatedPartId || state.isolatedPartId === pt.id);
+          if (pt.id === state.selectedPartId) {
+            pt.mesh.material.emissive.setHex(0x0696d7);
+            pt.mesh.material.emissiveIntensity = 0.35;
+          } else {
+            pt.mesh.material.emissive.setHex(0x000000);
+            pt.mesh.material.emissiveIntensity = 0;
+          }
+        });
+        const vis = state.activeParts.filter((p) => p.mesh.visible).length;
+        document.getElementById('visiblePartsCount').textContent = `${vis}/${state.activeParts.length}`;
+        const sel = state.activeParts.find((p) => p.id === state.selectedPartId);
+        document.getElementById('selectedPartShort').textContent = sel ? sel.name : 'Chưa chọn';
+        document.getElementById('colorTargetName').textContent = sel ? sel.name : 'Toàn bộ mô hình';
+        renderPartsTree();
+        renderPropertiesPanel();
+      }
+
+      function selectPart(partId) {
+        state.selectedPartId = partId;
+        updatePartVisibilityAndHighlight();
+      }
+
+      // Raycast & Measurements
+      const raycaster = new THREE.Raycaster();
+      const mouseNdc = new THREE.Vector2();
+      function handleCanvasClick(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        mouseNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        mouseNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouseNdc, camera);
+        const hits = raycaster.intersectObjects(state.activeParts.filter((p) => p.mesh.visible).map((p) => p.mesh), false);
+        if (state.tool === 'measure') {
+          if (hits.length > 0) addMeasurePoint(hits[0].point.clone());
+          return;
+        }
+        selectPart(hits.length > 0 ? hits[0].object.userData.partId : null);
+      }
+
+      function addMeasurePoint(pt) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(2.6, 12, 12), new THREE.MeshBasicMaterial({ color: 0x0696d7, depthTest: false }));
+        m.position.copy(pt); m.renderOrder = 999;
+        measureGroup.add(m);
+        state.measurePoints.push({ pt, marker: m });
+        if (state.measurePoints.length === 1) {
+          document.getElementById('measureHintText').innerHTML = 'Chọn <strong>điểm 2</strong> để hoàn tất';
+        } else {
+          const [a, b] = state.measurePoints;
+          const dist = a.pt.distanceTo(b.pt);
+          const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a.pt, b.pt]), new THREE.LineBasicMaterial({ color: 0x0696d7, depthTest: false }));
+          line.renderOrder = 998; measureGroup.add(line);
+          const el = document.createElement('div');
+          el.className = 'measure-label tabular';
+          el.textContent = `${formatNum(dist, 1)} mm`;
+          document.getElementById('measureLabelsLayer').appendChild(el);
+          state.measurements.push({ p1: a.pt, p2: b.pt, dist, dx: Math.abs(b.pt.x - a.pt.x), dy: Math.abs(b.pt.y - a.pt.y), dz: Math.abs(b.pt.z - a.pt.z), el });
+          state.measurePoints = [];
+          document.getElementById('measureHintText').innerHTML = 'Đã đo! Chọn <strong>điểm 1</strong> để đo tiếp';
+          renderMeasurementsList();
+          updateMeasureLabelsPositions();
+        }
+      }
+
+      function clearMeasurements() {
+        while (measureGroup.children.length > 0) {
+          const ch = measureGroup.children[0]; measureGroup.remove(ch);
+          if (ch.geometry) ch.geometry.dispose();
+          if (ch.material) ch.material.dispose();
+        }
+        document.getElementById('measureLabelsLayer').innerHTML = '';
+        state.measurePoints = []; state.measurements = [];
+        renderMeasurementsList();
+      }
+
+      function updateMeasureLabelsPositions() {
+        const w = viewportWrap.clientWidth, h = viewportWrap.clientHeight;
+        state.measurements.forEach((m) => {
+          const mid = new THREE.Vector3().addVectors(m.p1, m.p2).multiplyScalar(0.5).project(camera);
+          if (mid.z > 1) m.el.style.display = 'none';
+          else { m.el.style.display = 'block'; m.el.style.left = `${(mid.x * 0.5 + 0.5) * w}px`; m.el.style.top = `${(-mid.y * 0.5 + 0.5) * h}px`; }
+        });
+      }
+
+      function renderMeasurementsList() {
+        const box = document.getElementById('measurementsList');
+        const btn = document.getElementById('btnClearAllMeasures');
+        if (state.measurements.length === 0) {
+          box.innerHTML = `<div class="text-xs text-slate-400 italic text-center py-4">Chưa có phép đo nào.</div>`;
+          btn.classList.add('hidden'); return;
+        }
+        btn.classList.remove('hidden');
+        box.innerHTML = state.measurements.map((m, i) => `
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs">
+            <div class="flex justify-between font-bold"><span class="text-slate-800">Đo #${i + 1}</span><span class="text-adsk-blue tabular">${formatNum(m.dist, 1)} mm</span></div>
+            <div class="grid grid-cols-3 text-[10px] text-slate-500 mt-0.5 tabular"><span>ΔX: ${formatNum(m.dx, 1)}</span><span>ΔY: ${formatNum(m.dy, 1)}</span><span>ΔZ: ${formatNum(m.dz, 1)}</span></div>
+          </div>
+        `).join('');
+      }
+
+      // Left Rail / Right Floating Panel Switchers
+      function openLeftRail(tab) {
+        const panel = document.getElementById('leftFloatingPanel');
+        if (state.activeLeftRail === tab && !panel.classList.contains('hidden')) {
+          panel.classList.add('hidden');
+          document.querySelectorAll('.rail-btn[data-rail]').forEach((b) => b.classList.remove('active'));
+          return;
+        }
+        state.activeLeftRail = tab;
+        panel.classList.remove('hidden');
+        document.querySelectorAll('.rail-btn[data-rail]').forEach((b) => b.classList.toggle('active', b.dataset.rail === tab));
+        document.getElementById('panelViews').classList.toggle('hidden', tab !== 'views');
+        document.getElementById('panelBrowser').classList.toggle('hidden', tab !== 'browser');
+        document.getElementById('panelComments').classList.toggle('hidden', tab !== 'comments');
+        document.getElementById('panelBrowser').classList.toggle('flex', tab === 'browser');
+        document.getElementById('panelComments').classList.toggle('flex', tab === 'comments');
+        const titles = { views: 'Thư viện Model 3D', browser: 'Model Browser', comments: 'Ghi chú (Comments)' };
+        document.getElementById('leftPanelTitle').textContent = titles[tab] || '';
+      }
+
+      function openRightPanel(tab) {
+        const wrap = document.getElementById('rightFloatingPanel');
+        if (state.activeRightPanel === tab && !wrap.classList.contains('hidden')) {
+          wrap.classList.add('hidden');
+          state.activeRightPanel = null;
+          return;
+        }
+        state.activeRightPanel = tab;
+        wrap.classList.remove('hidden');
+        ['rPanelProps', 'rPanelColors', 'rPanelMeasure', 'rPanelSettings'].forEach((id) => document.getElementById(id).classList.add('hidden'));
+        const map = {
+          props: { id: 'rPanelProps', title: 'Thông số (Properties)' },
+          colors: { id: 'rPanelColors', title: 'Màu sắc & Vật liệu' },
+          measure: { id: 'rPanelMeasure', title: 'Số đo (Measure)' },
+          settings: { id: 'rPanelSettings', title: 'Cài đặt (Settings)' }
+        };
+        document.getElementById(map[tab].id).classList.remove('hidden');
+        document.getElementById('rightPanelTitle').textContent = map[tab].title;
+      }
+
+      // Render Trees & Panels
+      function renderModelTree() {
+        const q = (document.getElementById('searchModelsInput').value || '').toLowerCase().trim();
+        const filtered = state.models.filter((m) => !q || m.name.toLowerCase().includes(q) || (m.code || '').toLowerCase().includes(q) || (m.category || '').toLowerCase().includes(q));
+        document.getElementById('modelCountLabel').textContent = state.models.length;
+        const groups = {};
+        filtered.forEach((m) => { const c = m.category || 'Khác'; (groups[c] = groups[c] || []).push(m); });
+        const box = document.getElementById('modelTreeContainer');
+        if (filtered.length === 0) { box.innerHTML = `<div class="text-xs text-slate-400 text-center py-6 italic">Không tìm thấy mô hình.</div>`; return; }
+        box.innerHTML = Object.entries(groups).map(([cat, items]) => `
+          <div class="tree-branch ${state.collapsedFolders.has(cat) ? 'collapsed' : ''}" data-folder="${escapeHtml(cat)}">
+            <button type="button" class="folder-toggle w-full flex items-center gap-1.5 px-1.5 py-1 rounded hover:bg-slate-100 text-xs font-semibold text-slate-700 text-left">
+              <i data-lucide="chevron-down" class="tree-chevron w-3.5 h-3.5 text-slate-400"></i>
+              <i data-lucide="folder" class="w-3.5 h-3.5 text-amber-500"></i>
+              <span class="truncate flex-1">${escapeHtml(cat)}</span>
+              <span class="text-[10px] text-slate-400 tabular">${items.length}</span>
+            </button>
+            <div class="tree-branch-content pl-3 mt-1 space-y-1" style="max-height: 500px;">
+              ${items.map((m) => {
+                const act = m.id === state.activeModelId;
+                return `
+                  <button type="button" data-model-id="${escapeHtml(m.id)}" class="model-item-btn w-full text-left px-2 py-1.5 rounded-md border text-xs transition-colors flex items-center gap-2 ${act ? 'bg-sky-50 border-adsk-blue text-slate-900 font-semibold' : 'bg-white border-slate-200/80 text-slate-700 hover:bg-slate-50'}">
+                    <i data-lucide="${m.format === 'ASM' ? 'boxes' : 'box'}" class="w-3.5 h-3.5 shrink-0 ${act ? 'text-adsk-blue' : 'text-slate-400'}"></i>
+                    <div class="min-w-0 flex-1">
+                      <div class="truncate">${escapeHtml(m.name)}</div>
+                      <div class="text-[10px] text-slate-400 font-normal flex justify-between"><span class="tabular">${escapeHtml(m.code)}</span><span>${escapeHtml(m.format)}</span></div>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `).join('');
+        box.querySelectorAll('.folder-toggle').forEach((btn) => btn.addEventListener('click', () => {
+          const br = btn.closest('.tree-branch'), f = br.dataset.folder;
+          if (state.collapsedFolders.has(f)) state.collapsedFolders.delete(f); else state.collapsedFolders.add(f);
+          br.classList.toggle('collapsed');
+        }));
+        box.querySelectorAll('.model-item-btn').forEach((btn) => btn.addEventListener('click', () => {
+          loadModelById(btn.dataset.modelId);
+          if (window.innerWidth < 768) document.getElementById('leftFloatingPanel').classList.add('hidden');
+        }));
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function renderPartsTree() {
+        const q = (document.getElementById('searchPartsInput').value || '').toLowerCase().trim();
+        const box = document.getElementById('partsTreeContainer');
+        const list = state.activeParts.filter((p) => !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q));
+        box.innerHTML = list.map((p) => {
+          const isSel = p.id === state.selectedPartId, hid = !p.mesh.visible;
+          return `
+            <div class="flex items-center gap-1.5 px-2 py-1 rounded border text-xs ${isSel ? 'bg-sky-50 border-adsk-blue text-slate-900 font-semibold' : 'bg-white border-slate-100 hover:bg-slate-50 text-slate-700'} ${hid ? 'opacity-45' : ''}">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15" style="background:${p.color}"></span>
+              <button type="button" data-sel-part="${escapeHtml(p.id)}" class="flex-1 text-left truncate">${escapeHtml(p.name)}</button>
+              <button type="button" data-eye-part="${escapeHtml(p.id)}" class="p-0.5 rounded hover:bg-slate-200 text-slate-500">
+                <i data-lucide="${hid ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          `;
+        }).join('') || `<div class="text-xs text-slate-400 italic text-center py-5">Không có chi tiết.</div>`;
+        box.querySelectorAll('[data-sel-part]').forEach((b) => b.addEventListener('click', () => selectPart(b.dataset.selPart)));
+        box.querySelectorAll('[data-eye-part]').forEach((b) => b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const pid = b.dataset.eyePart;
+          state.isolatedPartId = null;
+          if (state.hiddenPartIds.has(pid)) state.hiddenPartIds.delete(pid); else state.hiddenPartIds.add(pid);
+          updatePartVisibilityAndHighlight();
+        }));
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function renderComments() {
+        const list = state.comments[state.activeModelId] || [];
+        const box = document.getElementById('commentsList');
+        if (list.length === 0) {
+          box.innerHTML = `<div class="text-xs text-slate-400 italic text-center py-6">Chưa có ghi chú nào cho mô hình này.</div>`;
+          return;
+        }
+        box.innerHTML = list.map((c) => `
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs space-y-1">
+            <div class="flex justify-between text-[10px]"><strong class="text-adsk-blue">${escapeHtml(c.author)}</strong><span class="text-slate-400">${escapeHtml(c.time)}</span></div>
+            <div class="text-slate-700 leading-relaxed">${escapeHtml(c.text)}</div>
+          </div>
+        `).join('');
+      }
+
+      function renderPropertiesPanel() {
+        const m = state.models.find((x) => x.id === state.activeModelId);
+        if (!m) return;
+        document.getElementById('propModelName').textContent = m.name;
+        document.getElementById('propModelMeta').textContent = `${m.code} • ${m.category}`;
+        document.getElementById('propFormatBadge').textContent = m.format;
+        document.getElementById('propModelDesc').textContent = m.description || '';
+        const box = new THREE.Box3().setFromObject(modelGroup);
+        if (!box.isEmpty()) {
+          const sz = new THREE.Vector3(); box.getSize(sz);
+          document.getElementById('propDimX').textContent = `${formatNum(sz.x, 0)} mm`;
+          document.getElementById('propDimY').textContent = `${formatNum(sz.y, 0)} mm`;
+          document.getElementById('propDimZ').textContent = `${formatNum(sz.z, 0)} mm`;
+        }
+        document.getElementById('statPartCount').textContent = state.activeParts.length;
+        document.getElementById('statTriCount').textContent = state.activeParts.reduce((s, p) => s + p.tris, 0).toLocaleString('vi-VN');
+        document.getElementById('statWeight').textContent = `${formatNum(state.activeParts.reduce((s, p) => s + p.weightKg, 0), 2)} kg`;
+        document.getElementById('statUpdated').textContent = m.updatedAt || '-';
+
+        const sel = state.activeParts.find((p) => p.id === state.selectedPartId);
+        const det = document.getElementById('selectedPartDetails');
+        document.getElementById('btnClearPartSelection').classList.toggle('hidden', !sel);
+        if (!sel) {
+          det.innerHTML = `<p class="text-[11px] text-slate-400 italic py-1">Nhấn vào chi tiết trên mô hình hoặc trong Model Browser.</p>`;
+        } else {
+          det.innerHTML = `
+            <div class="font-bold text-slate-900">${escapeHtml(sel.name)}</div>
+            <div class="flex justify-between"><span class="text-slate-500">Mã</span><span class="font-semibold tabular">${escapeHtml(sel.code)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Vật liệu</span><span class="font-semibold">${escapeHtml(getMaterialPreset(sel.materialId).name)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Kích thước (mm)</span><span class="font-semibold tabular">${formatNum(sel.dimensions.x, 0)}×${formatNum(sel.dimensions.y, 0)}×${formatNum(sel.dimensions.z, 0)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Khối lượng</span><span class="font-semibold text-adsk-blue tabular">${formatNum(sel.weightKg, 2)} kg</span></div>
+          `;
+        }
+      }
+
+      function initMaterialControls() {
+        document.getElementById('materialPresetsGrid').innerHTML = MATERIAL_PRESETS.map((m) => `
+          <button type="button" data-mat-id="${m.id}" class="mat-preset-btn flex items-center gap-1.5 px-2 py-1.5 rounded border border-slate-200 hover:border-adsk-blue text-[11px] font-medium">
+            <span class="w-3 h-3 rounded-full shrink-0 border border-black/15" style="background:${m.color}"></span><span class="truncate">${m.name}</span>
+          </button>
+        `).join('');
+        document.querySelectorAll('.mat-preset-btn').forEach((b) => b.addEventListener('click', () => {
+          const p = getMaterialPreset(b.dataset.matId); applyAppearance(p.color, p.metalness, p.roughness, p.id);
+        }));
+        document.getElementById('colorSwatchesGrid').innerHTML = QUICK_COLORS.map((hex) => `
+          <button type="button" data-swatch="${hex}" class="h-6 rounded border border-black/15 hover:scale-105 transition-transform" style="background:${hex}"></button>
+        `).join('');
+        document.querySelectorAll('[data-swatch]').forEach((b) => b.addEventListener('click', () => {
+          document.getElementById('customColorPicker').value = b.dataset.swatch;
+          document.getElementById('customColorHex').value = b.dataset.swatch.toUpperCase();
+          applyAppearance(b.dataset.swatch);
+        }));
+        document.getElementById('uploadMaterial').innerHTML = MATERIAL_PRESETS.map((m) => `<option value="${m.id}">${m.name}</option>`).join('');
+      }
+
+      function applyAppearance(hex, metalness, roughness, materialId) {
+        const targets = state.selectedPartId ? state.activeParts.filter((p) => p.id === state.selectedPartId) : state.activeParts;
+        targets.forEach((p) => {
+          if (hex) { p.color = hex; p.mesh.material.color.set(hex); }
+          if (metalness != null) p.mesh.material.metalness = metalness;
+          if (roughness != null) p.mesh.material.roughness = roughness;
+          if (materialId) { p.materialId = materialId; p.weightKg = (p.volumeCm3 * getMaterialPreset(materialId).density) / 1000; }
+        });
+        if (metalness != null) { document.getElementById('metalnessSlider').value = Math.round(metalness * 100); document.getElementById('metalnessVal').textContent = metalness.toFixed(2); }
+        if (roughness != null) { document.getElementById('roughnessSlider').value = Math.round(roughness * 100); document.getElementById('roughnessVal').textContent = roughness.toFixed(2); }
+        renderPartsTree(); renderPropertiesPanel();
+      }
+
+      function syncAdminUI() {
+        const a = state.isAdmin;
+        ['btnAdminUploadTop', 'btnOtaTop'].forEach((id) => {
+          document.getElementById(id).classList.toggle('hidden', !a);
+          document.getElementById(id).classList.toggle('inline-flex', a);
+        });
+        document.getElementById('adminLibraryBar').classList.toggle('hidden', !a);
+        document.getElementById('adminModelActions').classList.toggle('hidden', !a);
+        document.getElementById('authBtnText').textContent = a ? 'Admin' : 'Admin Gmail';
+        document.getElementById('modeBadgeShort').textContent = a ? 'Admin' : 'Public';
+        document.getElementById('modeBadgeShort').className = `text-[10px] font-semibold px-1.5 py-0.5 rounded ${a ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}`;
+        document.getElementById('authLoggedOutView').classList.toggle('hidden', a);
+        document.getElementById('authLoggedInView').classList.toggle('hidden', !a);
+        document.getElementById('loggedInEmailText').textContent = state.adminEmail;
+        document.getElementById('appVersionBadge').textContent = `v${state.settings.version}`;
+      }
+
+      // Backups & ZIP OTA
+      function loadBackups() { try { return JSON.parse(localStorage.getItem(BACKUP_STORAGE_KEY) || '[]'); } catch (e) { return []; } }
+      function saveBackups(list) { try { localStorage.setItem(BACKUP_STORAGE_KEY, JSON.stringify(list.slice(0, 5))); } catch (e) {} }
+      function createSnapshot(reason) {
+        const list = loadBackups();
+        list.unshift({ id: 'bk-' + Date.now(), version: state.settings.version, reason, time: new Date().toLocaleString('vi-VN'), modelCount: state.models.length, settings: JSON.parse(JSON.stringify(state.settings)) });
+        saveBackups(list); renderBackupList();
+      }
+      function renderBackupList() {
+        const list = loadBackups();
+        const box = document.getElementById('backupListContainer');
+        if (!list.length) { box.innerHTML = `<div class="text-xs text-slate-400 italic text-center py-4 border border-dashed rounded-lg">Chưa có bản sao lưu nào.</div>`; return; }
+        box.innerHTML = list.map((b) => `
+          <div class="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs">
+            <div><div class="font-bold">v${escapeHtml(b.version)} — ${escapeHtml(b.reason)}</div><div class="text-[10px] text-slate-500">${escapeHtml(b.time)} • ${b.modelCount} mô hình</div></div>
+            <button data-rb="${escapeHtml(b.id)}" class="px-2.5 py-1 rounded bg-white border border-slate-300 hover:bg-adsk-blue hover:text-white text-[11px] font-semibold">Rollback</button>
+          </div>
+        `).join('');
+        box.querySelectorAll('[data-rb]').forEach((btn) => btn.addEventListener('click', () => {
+          const bk = loadBackups().find((x) => x.id === btn.dataset.rb);
+          if (bk) { state.settings = Object.assign({}, DEFAULT_SETTINGS, bk.settings); saveJSON(APP_STORAGE_KEY, state.settings); syncAdminUI(); showToast(`Đã rollback về v${bk.version}`, 'success'); }
+        }));
+      }
+
+      async function handleZipFile(file) {
+        if (!file || !window.JSZip) return;
+        try {
+          const zip = await JSZip.loadAsync(file);
+          const names = Object.keys(zip.files).filter((k) => !zip.files[k].dir);
+          let meta = { version: '1.1.0', notes: 'Cập nhật ZIP OTA' };
+          if (zip.files['version.json']) meta = Object.assign(meta, JSON.parse(await zip.files['version.json'].async('text')));
+          state.pendingZipMeta = meta;
+          const res = document.getElementById('zipInspectResult');
+          res.classList.remove('hidden');
+          res.innerHTML = `<div class="font-bold text-emerald-900">Gói: ${escapeHtml(file.name)} (${names.length} file) — v${escapeHtml(meta.version)}</div><div class="text-[10px] font-mono text-emerald-700 truncate">${escapeHtml(names.slice(0, 6).join(', '))}</div>`;
+          const btn = document.getElementById('btnApplyZipUpdate'); btn.disabled = false; btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        } catch (e) { showToast('File ZIP không hợp lệ.', 'error'); }
+      }
+
+      function arrayBufferToBase64(buf) { let b = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i++) b += String.fromCharCode(u[i]); return btoa(b); }
+      function base64ToArrayBuffer(b64) { const b = atob(b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
+      function openModal(id) { document.getElementById(id).classList.remove('hidden'); if (window.lucide) lucide.createIcons(); }
+      function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+      function setTool(t) {
+        state.tool = t;
+        document.getElementById('toolOrbit').classList.toggle('active', t === 'orbit');
+        document.getElementById('toolPan').classList.toggle('active', t === 'pan');
+        document.getElementById('toolMeasure').classList.toggle('active', t === 'measure');
+        canvas.classList.toggle('measuring', t === 'measure');
+        canvas.classList.toggle('panning', t === 'pan');
+        document.getElementById('measureHintBanner').classList.toggle('hidden', t !== 'measure');
+      }
+
+      function togglePopover(pid, btnId) {
+        const wrap = document.getElementById('floatingToolPanel');
+        const target = document.getElementById(pid);
+        const wasOpen = !wrap.classList.contains('hidden') && !target.classList.contains('hidden');
+        document.getElementById('panelExplode').classList.add('hidden');
+        document.getElementById('panelSection').classList.add('hidden');
+        ['toolExplode', 'toolSection'].forEach((id) => document.getElementById(id).classList.remove('active'));
+        if (wasOpen) wrap.classList.add('hidden');
+        else { wrap.classList.remove('hidden'); target.classList.remove('hidden'); document.getElementById(btnId).classList.add('active'); }
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.close)));
+
+        // Left rail
+        document.querySelectorAll('.rail-btn[data-rail]').forEach((b) => b.addEventListener('click', () => openLeftRail(b.dataset.rail)));
+        document.getElementById('btnCloseLeftPanel').addEventListener('click', () => {
+          document.getElementById('leftFloatingPanel').classList.add('hidden');
+          document.querySelectorAll('.rail-btn[data-rail]').forEach((b) => b.classList.remove('active'));
+        });
+        document.getElementById('railBtnProps').addEventListener('click', () => openRightPanel('props'));
+        document.getElementById('railBtnColors').addEventListener('click', () => openRightPanel('colors'));
+        document.getElementById('railBtnSettings').addEventListener('click', () => openRightPanel('settings'));
+        document.getElementById('btnCloseRightPanel').addEventListener('click', () => { document.getElementById('rightFloatingPanel').classList.add('hidden'); state.activeRightPanel = null; });
+
+        // Bottom dark Autodesk toolbar
+        document.getElementById('toolOrbit').addEventListener('click', () => setTool('orbit'));
+        document.getElementById('toolPan').addEventListener('click', () => setTool('pan'));
+        document.getElementById('toolFit').addEventListener('click', fitCameraToModel);
+        document.getElementById('toolMeasure').addEventListener('click', () => {
+          const next = state.tool === 'measure' ? 'orbit' : 'measure';
+          setTool(next);
+          if (next === 'measure') openRightPanel('measure');
+        });
+        document.getElementById('btnActivateMeasureTab').addEventListener('click', () => setTool('measure'));
+        document.getElementById('toolExplode').addEventListener('click', () => togglePopover('panelExplode', 'toolExplode'));
+        document.getElementById('toolSection').addEventListener('click', () => togglePopover('panelSection', 'toolSection'));
+        document.getElementById('toolColors').addEventListener('click', () => openRightPanel('colors'));
+        document.getElementById('toolBrowser').addEventListener('click', () => openLeftRail('browser'));
+        document.getElementById('toolProps').addEventListener('click', () => openRightPanel('props'));
+        document.getElementById('toolSettings').addEventListener('click', () => openRightPanel('settings'));
+        document.getElementById('toolFullscreen').addEventListener('click', () => {
+          if (!document.fullscreenElement) viewportWrap.requestFullscreen && viewportWrap.requestFullscreen().catch(() => {});
+          else document.exitFullscreen && document.exitFullscreen().catch(() => {});
+        });
+
+        // ViewCube faces + Home
+        document.querySelectorAll('.vc-face').forEach((f) => f.addEventListener('click', () => setStandardView(f.dataset.view)));
+        document.getElementById('btnCubeHome').addEventListener('click', fitCameraToModel);
+
+        // Search & Part buttons
+        document.getElementById('searchModelsInput').addEventListener('input', renderModelTree);
+        document.getElementById('searchPartsInput').addEventListener('input', renderPartsTree);
+        document.getElementById('btnShowAllParts').addEventListener('click', () => { state.hiddenPartIds.clear(); state.isolatedPartId = null; updatePartVisibilityAndHighlight(); });
+        document.getElementById('btnIsolateSelected').addEventListener('click', () => {
+          if (!state.selectedPartId) { showToast('Chọn 1 chi tiết trước khi cô lập.', 'warn'); return; }
+          state.isolatedPartId = state.isolatedPartId === state.selectedPartId ? null : state.selectedPartId;
+          updatePartVisibilityAndHighlight();
+        });
+        document.getElementById('btnClearPartSelection').addEventListener('click', () => selectPart(null));
+
+        // Comments
+        document.getElementById('btnAddComment').addEventListener('click', () => {
+          const txt = document.getElementById('commentInput').value.trim();
+          if (!txt) return;
+          if (!state.comments[state.activeModelId]) state.comments[state.activeModelId] = [];
+          state.comments[state.activeModelId].push({
+            author: state.isAdmin ? `Admin (${state.adminEmail})` : 'Khách xem',
+            text: txt,
+            time: new Date().toLocaleString('vi-VN')
+          });
+          saveJSON(COMMENTS_STORAGE_KEY, state.comments);
+          document.getElementById('commentInput').value = '';
+          renderComments();
+          showToast('Đã lưu ghi chú.', 'success');
+        });
+
+        // Explode
+        document.getElementById('explodeSlider').addEventListener('input', (e) => { state.isAutoExploding = false; applyExplode(Number(e.target.value)); });
+        document.getElementById('btnAutoExplode').addEventListener('click', () => { state.isAutoExploding = !state.isAutoExploding; });
+        document.getElementById('btnResetExplode').addEventListener('click', () => { state.isAutoExploding = false; document.getElementById('explodeSlider').value = 0; applyExplode(0); });
+
+        // Section
+        document.getElementById('sectionEnableCheck').addEventListener('change', (e) => { state.sectionEnabled = e.target.checked; applySectionPlane(); });
+        document.getElementById('sectionSlider').addEventListener('input', (e) => {
+          state.sectionValue = Number(e.target.value);
+          document.getElementById('sectionValueLabel').textContent = `${state.sectionValue}%`;
+          if (!state.sectionEnabled) { state.sectionEnabled = true; document.getElementById('sectionEnableCheck').checked = true; }
+          applySectionPlane();
+        });
+        document.querySelectorAll('.section-axis-btn').forEach((btn) => btn.addEventListener('click', () => {
+          state.sectionAxis = btn.dataset.axis;
+          document.querySelectorAll('.section-axis-btn').forEach((b) => b.className = `section-axis-btn py-1 rounded text-xs font-semibold ${b.dataset.axis === state.sectionAxis ? 'bg-adsk-blue text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`);
+          applySectionPlane();
+        }));
+
+        // Display, Background & Settings
+        document.querySelectorAll('.display-mode-btn').forEach((b) => b.addEventListener('click', () => applyDisplayMode(b.dataset.display)));
+        document.querySelectorAll('.bg-preset-btn').forEach((b) => b.addEventListener('click', () => applyBackgroundTheme(b.dataset.bg)));
+        document.getElementById('xraySlider').addEventListener('input', (e) => { state.xrayOpacity = Number(e.target.value) / 100; document.getElementById('xrayLabel').textContent = `${e.target.value}%`; applyDisplayMode(state.displayMode); });
+        document.getElementById('toggleGridCheck').addEventListener('change', (e) => gridHelper.visible = e.target.checked);
+        document.getElementById('toggleAxesCheck').addEventListener('change', (e) => axesHelper.visible = e.target.checked);
+
+        // Colors
+        document.getElementById('customColorPicker').addEventListener('input', (e) => document.getElementById('customColorHex').value = e.target.value.toUpperCase());
+        document.getElementById('btnApplyCustomColor').addEventListener('click', () => {
+          const val = document.getElementById('customColorHex').value.trim();
+          if (/^#[0-9a-fA-F]{6}$/.test(val)) { applyAppearance(val); document.getElementById('customColorPicker').value = val; }
+        });
+        document.getElementById('roughnessSlider').addEventListener('input', (e) => applyAppearance(null, null, Number(e.target.value) / 100));
+        document.getElementById('metalnessSlider').addEventListener('input', (e) => applyAppearance(null, Number(e.target.value) / 100, null));
+        document.getElementById('btnResetColors').addEventListener('click', () => {
+          state.activeParts.forEach((p) => { const pr = getMaterialPreset(p.materialId); p.color = p.origColor; p.mesh.material.color.set(p.origColor); p.mesh.material.metalness = pr.metalness; p.mesh.material.roughness = pr.roughness; });
+          renderPartsTree(); showToast('Đã khôi phục màu gốc.', 'info');
+        });
+
+        // Clear measurements
+        document.getElementById('btnClearMeasuresQuick').addEventListener('click', clearMeasurements);
+        document.getElementById('btnClearAllMeasures').addEventListener('click', clearMeasurements);
+
+        // Screenshot PNG
+        document.getElementById('btnScreenshotTop').addEventListener('click', () => {
+          try {
+            renderer.render(scene, camera);
+            const url = canvas.toDataURL('image/png');
+            const a = document.createElement('a'); a.href = url; a.download = `thf3d-${state.activeModelId}.png`; a.click();
+            showToast('Đã chụp ảnh PNG!', 'success');
+          } catch (e) { showToast('Không thể chụp ảnh trên trình duyệt này.', 'warn'); }
+        });
+
+        // Share Link
+        document.getElementById('btnShareLink').addEventListener('click', () => {
+          const m = state.models.find((x) => x.id === state.activeModelId); if (!m) return;
+          document.getElementById('shareModelName').textContent = m.name;
+          const base = window.location.href.split('?')[0].split('#')[0];
+          document.getElementById('shareUrlInput').value = `${base.startsWith('http') ? base : 'https://thf-3d-viewer.pages.dev/'}?model=${encodeURIComponent(m.id)}`;
+          openModal('modalShare');
+        });
+        document.getElementById('btnCopyShareUrl').addEventListener('click', () => {
+          const input = document.getElementById('shareUrlInput'); input.select();
+          try { navigator.clipboard.writeText(input.value).then(() => showToast('Đã sao chép link!', 'success')).catch(() => { document.execCommand('copy'); showToast('Đã sao chép link!', 'success'); }); }
+          catch (e) { showToast('Nhấn Ctrl+C để sao chép.', 'info'); }
+        });
+
+        // Auth
+        document.getElementById('btnAuthTrigger').addEventListener('click', () => openModal('modalAuth'));
+        document.getElementById('btnConfirmAdminLogin').addEventListener('click', async () => {
+          if (cloudReady && fbAuth) {
+            try {
+              const provider = new firebase.auth.GoogleAuthProvider();
+              const res = await fbAuth.signInWithPopup(provider);
+              const email = (res.user && res.user.email ? res.user.email : '').toLowerCase();
+              if (!state.settings.allowlist.map((x) => x.toLowerCase()).includes(email)) {
+                await fbAuth.signOut();
+                showToast('Gmail ' + email + ' không có quyền Admin.', 'error');
+                return;
+              }
+              state.isAdmin = true; state.adminEmail = email; syncAdminUI(); closeModal('modalAuth');
+              showToast(`Đăng nhập Google Admin thành công (${email})`, 'success');
+              return;
+            } catch (err) {
+              showToast('Lỗi đăng nhập Google: ' + (err.message || err), 'error');
+              return;
+            }
+          }
+          const email = document.getElementById('adminEmailInput').value.trim().toLowerCase();
+          if (!state.settings.allowlist.map((x) => x.toLowerCase()).includes(email)) { showToast('Email không nằm trong danh sách Admin.', 'error'); return; }
+          state.isAdmin = true; state.adminEmail = email; syncAdminUI(); closeModal('modalAuth'); showToast(`Đăng nhập Admin thử nghiệm (${email})`, 'success');
+        });
+        document.getElementById('btnLogoutAdmin').addEventListener('click', async () => { if (cloudReady && fbAuth) { try { await fbAuth.signOut(); } catch (e) {} } state.isAdmin = false; state.adminEmail = ''; syncAdminUI(); closeModal('modalAuth'); showToast('Đã về chế độ công khai.', 'info'); });
+
+        // Upload
+        const openUpload = () => { state.pendingUploadFile = null; document.getElementById('selectedFileName').classList.add('hidden'); openModal('modalUpload'); };
+        document.getElementById('btnAdminUploadTop').addEventListener('click', openUpload);
+        document.getElementById('btnOpenUploadModal').addEventListener('click', openUpload);
+        const dz = document.getElementById('dropzone3D'), fi = document.getElementById('fileInput3D');
+        dz.addEventListener('click', () => fi.click());
+        dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('border-adsk-blue'); });
+        dz.addEventListener('dragleave', () => dz.classList.remove('border-adsk-blue'));
+        dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('border-adsk-blue'); if (e.dataTransfer.files[0]) pickFile(e.dataTransfer.files[0]); });
+        fi.addEventListener('change', (e) => { if (e.target.files[0]) pickFile(e.target.files[0]); });
+        function pickFile(file) {
+          const ext = file.name.split('.').pop().toLowerCase();
+          if (!['stl', 'obj'].includes(ext)) { showToast('Chỉ hỗ trợ .STL hoặc .OBJ.', 'warn'); return; }
+          state.pendingUploadFile = file;
+          const lbl = document.getElementById('selectedFileName'); lbl.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`; lbl.classList.remove('hidden');
+          if (!document.getElementById('uploadName').value) document.getElementById('uploadName').value = file.name.replace(/\.(stl|obj)$/i, '');
+        }
+        document.getElementById('btnSaveUploadModel').addEventListener('click', async () => {
+          const file = state.pendingUploadFile, name = document.getElementById('uploadName').value.trim();
+          if (!file || !name) { showToast('Vui lòng chọn file và nhập tên mô hình.', 'warn'); return; }
+          const ext = file.name.split('.').pop().toUpperCase();
+          const m = {
+            id: 'custom-' + Date.now(), name, code: document.getElementById('uploadCode').value.trim() || `INV-${Math.floor(100 + Math.random() * 899)}`,
+            category: document.getElementById('uploadCategory').value, materialId: document.getElementById('uploadMaterial').value,
+            format: ext, description: document.getElementById('uploadDesc').value.trim(), updatedAt: new Date().toLocaleDateString('vi-VN'), isBuiltin: false
+          };
+          m.rawData = ext === 'STL' ? arrayBufferToBase64(await file.arrayBuffer()) : await file.text();
+          if (cloudReady && fbDb && fbStorage) {
+            try {
+              showToast('Đang tải file 3D lên Firebase Cloud...', 'info');
+              const cloudRec = await cloudSaveModel(m, file);
+              if (cloudRec) { m.fileUrl = cloudRec.fileUrl; m.isCloud = true; }
+              showToast(`Đã lưu "${name}" lên Cloud!`, 'success');
+            } catch (err) {
+              showToast('Lỗi upload Cloud, đã lưu tạm cục bộ: ' + err.message, 'warn');
+            }
+          } else {
+            showToast(`Đã lưu "${name}" cục bộ (IndexedDB)!`, 'success');
+          }
+          state.models.unshift(m); await idbPut(m); closeModal('modalUpload'); loadModelById(m.id);
+        });
+
+        // Edit & Delete
+        document.getElementById('btnEditModelMeta').addEventListener('click', () => {
+          const m = state.models.find((x) => x.id === state.activeModelId); if (!m) return;
+          document.getElementById('editMetaName').value = m.name; document.getElementById('editMetaCode').value = m.code;
+          document.getElementById('editMetaCategory').value = m.category; document.getElementById('editMetaDesc').value = m.description || '';
+          openModal('modalEditMeta');
+        });
+        document.getElementById('btnSaveEditMeta').addEventListener('click', async () => {
+          const m = state.models.find((x) => x.id === state.activeModelId); if (!m) return;
+          m.name = document.getElementById('editMetaName').value.trim() || m.name; m.code = document.getElementById('editMetaCode').value.trim() || m.code;
+          m.category = document.getElementById('editMetaCategory').value; m.description = document.getElementById('editMetaDesc').value.trim();
+          if (!m.isBuiltin) await idbPut(m); closeModal('modalEditMeta'); renderModelTree(); renderPropertiesPanel();
+          document.getElementById('headerModelTitle').textContent = `${m.name} (${m.code})`; showToast('Đã cập nhật!', 'success');
+        });
+        document.getElementById('btnDeleteModel').addEventListener('click', async () => {
+          const m = state.models.find((x) => x.id === state.activeModelId); if (!m || state.models.length <= 1) return;
+          state.models = state.models.filter((x) => x.id !== m.id); if (!m.isBuiltin) await idbDelete(m.id); if (m.isCloud) await cloudDeleteModel(m.id, m.format); loadModelById(state.models[0].id); showToast('Đã xóa mô hình.', 'info');
+        });
+
+        // Export catalog
+        document.getElementById('btnExportCatalog').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state.models.map(({ rawData, ...r }) => r), null, 2)], { type: 'application/json' });
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'thf3d-catalog.json'; a.click(); showToast('Đã xuất JSON.', 'success');
+        });
+
+        // OTA Modal
+        const openOta = () => {
+          document.getElementById('allowlistTextarea').value = state.settings.allowlist.join('\n');
+          document.getElementById('firebaseConfigInput').value = state.settings.firebaseConfig || '';
+          renderBackupList(); openModal('modalOta');
+        };
+        document.getElementById('btnOtaTop').addEventListener('click', openOta);
+        document.getElementById('btnOpenOtaFromAuth').addEventListener('click', () => { closeModal('modalAuth'); openOta(); });
+        document.getElementById('btnOpenOtaFromSettings').addEventListener('click', openOta);
+        document.querySelectorAll('.ota-tab-btn').forEach((b) => b.addEventListener('click', () => {
+          const t = b.dataset.otatab;
+          document.querySelectorAll('.ota-tab-btn').forEach((x) => x.className = `ota-tab-btn px-3 py-1.5 rounded-md text-xs font-semibold ${x.dataset.otatab === t ? 'bg-adsk-blue text-white' : 'text-slate-600 hover:bg-slate-200'}`);
+          document.getElementById('otaTabZip').classList.toggle('hidden', t !== 'zip');
+          document.getElementById('otaTabBackups').classList.toggle('hidden', t !== 'backups');
+          document.getElementById('otaTabFirebase').classList.toggle('hidden', t !== 'firebase');
+        }));
+        document.getElementById('zipDropzone').addEventListener('click', () => document.getElementById('zipFileInput').click());
+        document.getElementById('zipFileInput').addEventListener('change', (e) => handleZipFile(e.target.files[0]));
+        document.getElementById('btnDownloadTemplateZip').addEventListener('click', async () => {
+          if (!window.JSZip) return;
+          const z = new JSZip();
+          z.file('version.json', JSON.stringify({ version: '1.1.0', notes: 'Gói mẫu EduToolsVTS' }, null, 2));
+          z.file('data/models.json', JSON.stringify(state.models.map(({ rawData, ...r }) => r), null, 2));
+          const a = document.createElement('a'); a.href = URL.createObjectURL(await z.generateAsync({ type: 'blob' })); a.download = `THF3D_AutoLoader_v${state.settings.version}.zip`; a.click();
+          showToast('Đã tải ZIP mẫu!', 'success');
+        });
+        document.getElementById('btnCreateSnapshotNow').addEventListener('click', () => { createSnapshot('Thủ công'); showToast('Đã tạo bản sao lưu.', 'success'); });
+        document.getElementById('btnApplyZipUpdate').addEventListener('click', () => {
+          if (!state.pendingZipMeta) return;
+          createSnapshot(`Trước v${state.pendingZipMeta.version}`);
+          state.settings.version = state.pendingZipMeta.version || state.settings.version;
+          saveJSON(APP_STORAGE_KEY, state.settings); syncAdminUI();
+          showToast(`Đã cập nhật v${state.settings.version}!`, 'success');
+          document.getElementById('btnApplyZipUpdate').disabled = true;
+          document.getElementById('btnApplyZipUpdate').classList.add('opacity-50', 'cursor-not-allowed');
+        });
+        document.getElementById('btnSaveCloudConfig').addEventListener('click', () => {
+          const emails = document.getElementById('allowlistTextarea').value.split(/\r?\n/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+          if (emails.length) state.settings.allowlist = emails;
+          state.settings.firebaseConfig = document.getElementById('firebaseConfigInput').value.trim();
+          saveJSON(APP_STORAGE_KEY, state.settings); showToast('Đã lưu cấu hình Gmail & Cloud!', 'success');
+        });
+
+        // Mouse & Touch Orbit/Pan/Zoom
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+        canvas.addEventListener('mousedown', (e) => {
+          orbit.isDragging = true;
+          orbit.dragMode = (state.tool === 'pan' || e.button === 1 || e.button === 2 || e.shiftKey) ? 'pan' : 'rotate';
+          orbit.lastX = e.clientX; orbit.lastY = e.clientY; orbit.movedDist = 0;
+        });
+        window.addEventListener('mousemove', (e) => {
+          if (!orbit.isDragging) return;
+          const dx = e.clientX - orbit.lastX, dy = e.clientY - orbit.lastY;
+          orbit.lastX = e.clientX; orbit.lastY = e.clientY; orbit.movedDist += Math.hypot(dx, dy);
+          if (orbit.dragMode === 'rotate') {
+            orbit.theta -= dx * 0.008;
+            orbit.phi = Math.max(0.06, Math.min(Math.PI - 0.06, orbit.phi - dy * 0.008));
+          } else {
+            const sp = orbit.radius * 0.0014;
+            const r = new THREE.Vector3(), u = new THREE.Vector3();
+            camera.matrix.extractBasis(r, u, new THREE.Vector3());
+            orbit.target.addScaledVector(r, -dx * sp).addScaledVector(u, dy * sp);
+          }
+          updateCameraTransform();
+        });
+        window.addEventListener('mouseup', (e) => {
+          if (orbit.isDragging && orbit.movedDist < 5 && e.target === canvas) handleCanvasClick(e.clientX, e.clientY);
+          orbit.isDragging = false;
+        });
+        canvas.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          orbit.radius = Math.max(orbit.minRadius, Math.min(orbit.maxRadius, orbit.radius * (e.deltaY > 0 ? 1.12 : 0.89)));
+          updateCameraTransform();
+        }, { passive: false });
+
+        canvas.addEventListener('touchstart', (e) => {
+          if (e.touches.length === 1) { orbit.isDragging = true; orbit.dragMode = state.tool === 'pan' ? 'pan' : 'rotate'; orbit.lastX = e.touches[0].clientX; orbit.lastY = e.touches[0].clientY; orbit.movedDist = 0; }
+          else if (e.touches.length === 2) { orbit.isDragging = false; orbit.pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }
+        }, { passive: true });
+        canvas.addEventListener('touchmove', (e) => {
+          if (e.touches.length === 1 && orbit.isDragging) {
+            const dx = e.touches[0].clientX - orbit.lastX, dy = e.touches[0].clientY - orbit.lastY;
+            orbit.lastX = e.touches[0].clientX; orbit.lastY = e.touches[0].clientY; orbit.movedDist += Math.hypot(dx, dy);
+            orbit.theta -= dx * 0.009; orbit.phi = Math.max(0.06, Math.min(Math.PI - 0.06, orbit.phi - dy * 0.009)); updateCameraTransform();
+          } else if (e.touches.length === 2) {
+            const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            if (orbit.pinchDist > 0) { orbit.radius = Math.max(orbit.minRadius, Math.min(orbit.maxRadius, orbit.radius * (orbit.pinchDist / d))); updateCameraTransform(); }
+            orbit.pinchDist = d;
+          }
+        }, { passive: true });
+        canvas.addEventListener('touchend', (e) => {
+          if (orbit.isDragging && orbit.movedDist < 8 && e.changedTouches[0]) handleCanvasClick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+          orbit.isDragging = false;
+        });
+
+        window.addEventListener('keydown', (e) => {
+          if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+          if (e.key === 'f' || e.key === 'F' || e.key === '0') fitCameraToModel();
+          if (e.key === 'Escape') { setTool('orbit'); selectPart(null); }
+        });
+      }
+
+      let rafId = null;
+      function animate() {
+        rafId = requestAnimationFrame(animate);
+        if (state.isAutoExploding) {
+          let pct = state.explodeFactor * 100 + state.autoExplodeDir * 0.65;
+          if (pct >= 100) { pct = 100; state.autoExplodeDir = -1; }
+          if (pct <= 0) { pct = 0; state.autoExplodeDir = 1; }
+          document.getElementById('explodeSlider').value = pct;
+          applyExplode(pct);
+        }
+        renderer.render(scene, camera);
+        if (state.measurements.length) updateMeasureLabelsPositions();
+      }
+
+      async function init() {
+        initMaterialControls();
+        applyBackgroundTheme(state.settings.bgTheme || 'studio');
+        bindEvents();
+        syncAdminUI();
+        resizeViewport();
+        tryInitFirebase();
+        await openIDB();
+        const saved = await idbGetAll();
+        const cloudModels = await cloudFetchModels();
+        const seen = new Set();
+        state.models = [...cloudModels, ...saved, ...BUILTIN_MODELS].filter((m) => {
+          if (seen.has(m.id)) return false;
+          seen.add(m.id); return true;
+        });
+        let reqId = null;
+        try { reqId = new URLSearchParams(window.location.search).get('model'); } catch (e) {}
+        loadModelById(reqId && state.models.some((m) => m.id === reqId) ? reqId : state.models[0].id);
+        renderMeasurementsList();
+        if (window.lucide) lucide.createIcons();
+        if (rafId) cancelAnimationFrame(rafId);
+        animate();
+      }
+
+      window.addEventListener('load', init);
+    })();
+  </script>
+</body>
+</html>

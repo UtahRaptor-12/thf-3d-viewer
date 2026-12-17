@@ -1,0 +1,6 @@
+{
+  "app": "THF 3D Viewer",
+  "version": "1.0.0",
+  "updatedAt": "2026-12-17T10:22:00+07:00",
+  "notes": "Phiên bản đầu tiên triển khai Cloudflare Pages + GitHub (Autodesk Viewer UI + EduToolsVTS Core)"
+}
