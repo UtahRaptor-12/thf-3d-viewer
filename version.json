@@ -1,6 +1,13 @@
 {
   "app": "THF 3D Viewer",
-  "version": "1.2.0",
-  "updatedAt": "2026-12-17T11:54:00+07:00",
-  "notes": "Fix thông báo đăng nhập Google OAuth thật, tích hợp sẵn config fallback thf-3d-viewer và tự động mở popup Google khi đăng nhập Admin"
+  "version": "3.0.0",
+  "updatedAt": "2026-12-17T14:15:00+07:00",
+  "features": [
+    "Autodesk Viewer Full-Viewport Layout",
+    "Live CSS 3D ViewCube + Perspective/Orthographic",
+    "Section Analysis (Plan X/Y/Z & Section Box)",
+    "Advanced Measure (Distance, Angle, Area, Circle/Diameter, Snap)",
+    "Model Browser Hover Actions (Zoom to, Isolate, Hide/Show)",
+    "Role Switcher (Admin / Viewer / Guest) & Linked Inventor CAD Files"
+  ]
 }

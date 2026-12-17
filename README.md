@@ -1,5 +1,6 @@
-# THF 3D Viewer v1.1.0 (Miễn phí 100% — Cloudflare Pages + GitHub + Google Auth)
+# THF 3D Viewer v3.0 (Autodesk Viewer Style)
 
-- **Xem công khai:** Đọc thẳng danh mục `data/models.json` và file `.STL`/`.OBJ` từ Raw GitHub (`https://raw.githubusercontent.com/UtahRaptor-12/thf-3d-viewer/main/...`).
-- **Admin đăng nhập Google thật:** Qua Firebase Auth (`thf-3d-viewer`), chỉ Gmail `ngocduy200199@gmail.com` có quyền.
-- **Lưu file 3D miễn phí không cần thẻ:** Admin nhập **GitHub Fine-Grained Token (PAT)** (quyền *Contents: Read and write* cho riêng repo `thf-3d-viewer`) trong mục **ZIP OTA → GitHub Storage & Admin**. Mỗi lần tải file 3D lên, web sẽ đẩy thẳng lên GitHub repo và cập nhật `data/models.json` ngay lập tức!
+## Cập nhật lên GitHub / Cloudflare Pages
+1. Giải nén file ZIP này.
+2. Kéo thả `index.html`, `version.json`, `README.md` và thư mục `data/` vào repo **`UtahRaptor-12/thf-3d-viewer`** (nhánh `main`) → **Commit changes**.
+3. Cloudflare Pages (`https://thf-3d-viewer.pages.dev`) sẽ tự động deploy bản mới sau khoảng 20–40 giây.
