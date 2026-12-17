@@ -1,10 +1,8 @@
-// Dán cấu hình Firebase Web App của bạn vào đây để bật Google Admin Login + Cloud Storage thực
-// Nếu để nguyên PASTE_YOUR_API_KEY, web sẽ tự chạy ở chế độ xem trước cục bộ (IndexedDB).
 window.THF_FIREBASE_CONFIG = {
-  apiKey: "PASTE_YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyBKOjiCPgA6lCHUaHSa30L1iY2sP9HoZqI",
+  authDomain: "thf-3d-viewer.firebaseapp.com",
+  projectId: "thf-3d-viewer",
+  storageBucket: "thf-3d-viewer.firebasestorage.app",
+  messagingSenderId: "719776642244",
+  appId: "1:719776642244:web:d993702b20729a52960591"
 };
