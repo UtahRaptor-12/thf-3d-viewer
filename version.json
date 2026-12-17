@@ -1,6 +1,6 @@
 {
   "app": "THF 3D Viewer",
-  "version": "1.0.0",
-  "updatedAt": "2026-12-17T10:22:00+07:00",
-  "notes": "Phiên bản đầu tiên triển khai Cloudflare Pages + GitHub (Autodesk Viewer UI + EduToolsVTS Core)"
+  "version": "1.1.0",
+  "updatedAt": "2026-12-17T11:38:00+07:00",
+  "notes": "Lưu file 3D (.STL/.OBJ) trực tiếp lên GitHub repo qua Token Admin — miễn phí 100%, không cần Firebase Storage/Blaze"
 }
