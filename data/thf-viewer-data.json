@@ -1,60 +1,62 @@
 {
-  "version": "3.0.0",
-  "updatedAt": "2026-12-17T14:15:00+07:00",
+  "version": "3.1.0",
+  "updatedAt": "2026-12-17T14:42:00+07:00",
   "folders": [
     {
+      "id": "fld-wp70",
       "code": "DA-WP70",
       "name": "Hộp giảm tốc trục vít WP70",
-      "modelKey": "wp70",
       "isPublic": true,
       "files": [
         {
-          "name": "WP70_Main_Assembly.iam",
-          "kind": "Assembly",
-          "web3D": false
-        },
-        {
+          "id": "f-wp70-glb",
           "name": "WP70_Main_Assembly.glb",
-          "kind": "3D Web",
-          "web3D": true
+          "kind": "3D",
+          "sampleKey": "wp70"
         },
         {
+          "id": "f-wp70-iam",
+          "name": "WP70_Main_Assembly.iam",
+          "kind": "ASM"
+        },
+        {
+          "id": "f-wp70-ipt1",
           "name": "WP70_Housing_FC200.ipt",
-          "kind": "Part",
-          "web3D": false
+          "kind": "PART"
         },
         {
+          "id": "f-wp70-ipt2",
           "name": "WP70_OutputShaft_C45.ipt",
-          "kind": "Part",
-          "web3D": false
+          "kind": "PART"
         },
         {
+          "id": "f-wp70-idw",
           "name": "WP70_Main_Drawing.idw",
-          "kind": "Drawing",
-          "web3D": false
+          "kind": "DWG"
         }
       ]
     },
     {
+      "id": "fld-bt304",
       "code": "DA-BT304",
       "name": "Băng tải thực phẩm Inox 304",
-      "modelKey": "conveyor",
       "isPublic": true,
       "files": [
         {
-          "name": "Conveyor_SUS304_40x40.iam",
-          "kind": "Assembly",
-          "web3D": false
-        },
-        {
+          "id": "f-bt-glb",
           "name": "Conveyor_SUS304_40x40.glb",
-          "kind": "3D Web",
-          "web3D": true
+          "kind": "3D",
+          "sampleKey": "conveyor"
         },
         {
+          "id": "f-bt-iam",
+          "name": "Conveyor_SUS304_40x40.iam",
+          "kind": "ASM"
+        },
+        {
+          "id": "f-bt-dwg",
           "name": "Conveyor_Layout_GA.dwg",
-          "kind": "Drawing",
-          "web3D": false
+          "kind": "DWG"
         }
       ]
     }

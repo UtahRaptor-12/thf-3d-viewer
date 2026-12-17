@@ -1,6 +1,5 @@
-# THF 3D Viewer v3.0 (Autodesk Viewer Style)
+# THF 3D Viewer v3.1
 
-## Cập nhật lên GitHub / Cloudflare Pages
-1. Giải nén file ZIP này.
-2. Kéo thả `index.html`, `version.json`, `README.md` và thư mục `data/` vào repo **`UtahRaptor-12/thf-3d-viewer`** (nhánh `main`) → **Commit changes**.
-3. Cloudflare Pages (`https://thf-3d-viewer.pages.dev`) sẽ tự động deploy bản mới sau khoảng 20–40 giây.
+- `login.html`: Trang đăng nhập tách riêng (Admin / Viewer / Mã chia sẻ / Khách).
+- `index.html`: Không gian làm việc 3D với theme Sáng/Tối và cây thư mục **Dự án → File**.
+- `data/thf-viewer-data.json`: Dữ liệu cây dự án đồng bộ trực tiếp bằng nút **Cập nhật Live**.

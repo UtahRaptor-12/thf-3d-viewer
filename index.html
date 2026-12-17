@@ -1,289 +1,441 @@
 <!DOCTYPE html>
-<html lang="vi" class="dark">
+<html lang="vi">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>THF 3D Viewer — Autodesk Viewer Style</title>
+  <title>THF 3D Viewer v3.1 — Giao diện trực quan & Cây thư mục Dự án</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
+    :root {
+      --bg-app: #181c24;
+      --bg-panel: rgba(28, 33, 44, 0.94);
+      --bg-card: #12161e;
+      --bg-hover: #293142;
+      --border: #323c50;
+      --text-main: #f1f5f9;
+      --text-sub: #94a3b8;
+      --accent: #0ea5e9;
+      --accent-dark: #0284c7;
+      --vc-bg: rgba(34, 41, 56, 0.94);
+      --vc-border: rgba(148, 163, 184, 0.35);
+    }
+    html.theme-light {
+      --bg-app: #e8eef5;
+      --bg-panel: rgba(255, 255, 255, 0.94);
+      --bg-card: #f8fafc;
+      --bg-hover: #e2e8f0;
+      --border: #cbd5e1;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --accent: #0284c7;
+      --accent-dark: #0369a1;
+      --vc-bg: rgba(255, 255, 255, 0.95);
+      --vc-border: rgba(15, 23, 42, 0.2);
+    }
     * { box-sizing: border-box; }
     html, body {
       width: 100vw; height: 100vh; margin: 0; padding: 0; overflow: hidden;
-      background: #14171c; color: #e5e9f0;
+      background: var(--bg-app); color: var(--text-main);
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
-    .glass {
-      background: rgba(26, 29, 36, 0.88);
+    .panel {
+      background: var(--bg-panel);
       backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      border: 1px solid var(--border);
+      color: var(--text-main);
     }
-    .glass-dark {
-      background: rgba(18, 21, 26, 0.94);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
     }
-    ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-thumb { background: #374050; border-radius: 999px; }
-    input[type="range"].adsk-slider {
-      -webkit-appearance: none; appearance: none; height: 3px; border-radius: 999px; background: #3b4454; outline: none;
+    .muted { color: var(--text-sub); }
+    .btn-ghost:hover { background: var(--bg-hover); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+
+    input[type="range"].cad-range {
+      -webkit-appearance: none; appearance: none; height: 5px; border-radius: 999px; background: var(--border); outline: none;
     }
-    input[type="range"].adsk-slider::-webkit-slider-thumb {
-      -webkit-appearance: none; appearance: none; width: 13px; height: 13px; border-radius: 50%;
-      background: #0696d7; cursor: pointer; border: 2px solid #e5e9f0;
+    input[type="range"].cad-range::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: 50%;
+      background: var(--accent); cursor: pointer; border: 2px solid #fff;
     }
-    /* Interactive CSS 3D ViewCube */
-    .vc-scene { width: 76px; height: 76px; perspective: 420px; }
-    .vc-cube {
-      width: 100%; height: 100%; position: relative; transform-style: preserve-3d;
-      transition: transform 0.08s linear;
-    }
+
+    /* Interactive 3D ViewCube */
+    .vc-scene { width: 72px; height: 72px; perspective: 400px; }
+    .vc-cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 0.08s linear; }
     .vc-face {
-      position: absolute; width: 76px; height: 76px;
+      position: absolute; width: 72px; height: 72px;
       display: flex; align-items: center; justify-content: center;
-      font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
-      color: #d8dee9; background: rgba(40, 45, 56, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      cursor: pointer; transition: background 0.15s, color 0.15s;
-      user-select: none;
+      font-size: 10px; font-weight: 800; letter-spacing: 0.05em;
+      color: var(--text-main); background: var(--vc-bg); border: 1.5px solid var(--vc-border);
+      cursor: pointer; user-select: none; transition: background 0.15s, color 0.15s;
     }
-    .vc-face:hover { background: #0696d7; color: #fff; border-color: #7dd3fc; }
-    .vc-front  { transform: translateZ(38px); }
-    .vc-back   { transform: rotateY(180deg) translateZ(38px); }
-    .vc-right  { transform: rotateY(90deg) translateZ(38px); }
-    .vc-left   { transform: rotateY(-90deg) translateZ(38px); }
-    .vc-top    { transform: rotateX(90deg) translateZ(38px); }
-    .vc-bottom { transform: rotateX(-90deg) translateZ(38px); }
+    .vc-face:hover { background: var(--accent); color: #fff; border-color: #fff; }
+    .vc-front  { transform: translateZ(36px); }
+    .vc-back   { transform: rotateY(180deg) translateZ(36px); }
+    .vc-right  { transform: rotateY(90deg) translateZ(36px); }
+    .vc-left   { transform: rotateY(-90deg) translateZ(36px); }
+    .vc-top    { transform: rotateX(90deg) translateZ(36px); }
+    .vc-bottom { transform: rotateX(-90deg) translateZ(36px); }
 
     .pin-dot {
       position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
-      width: 24px; height: 24px; border-radius: 999px;
-      background: #0696d7; color: #fff; font-weight: 700; font-size: 11px;
-      border: 2px solid #0f1216; box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+      width: 26px; height: 26px; border-radius: 999px;
+      background: #0284c7; color: #fff; font-weight: 700; font-size: 11px;
+      border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.35);
       display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
-    .pin-dot:hover { transform: translate(-50%, -50%) scale(1.16); background: #38bdf8; }
+    .pin-dot:hover { transform: translate(-50%, -50%) scale(1.15); background: #0ea5e9; }
     .msr-tag {
       position: absolute; transform: translate(-50%, -50%); pointer-events: none;
-      padding: 2px 7px; border-radius: 5px; font-size: 10px; font-family: ui-monospace, monospace;
-      background: rgba(12, 16, 22, 0.92); white-space: nowrap;
-      box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+      padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
+      font-family: ui-monospace, monospace; background: rgba(15, 23, 42, 0.92); color: #38bdf8;
+      border: 1px solid #0ea5e9; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,0.35);
     }
   </style>
 </head>
 <body class="select-none">
 
-<!-- Full-Viewport 3D Canvas -->
-<canvas id="canvas3d" class="fixed inset-0 w-screen h-screen block"></canvas>
-<div id="overlayLayer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
-
-<!-- Hover Tooltip -->
-<div id="hoverTooltip" class="hidden fixed z-40 pointer-events-none px-2.5 py-1 rounded-md glass-dark text-[11px] font-medium text-white shadow-lg border-[#0696d7]/50"></div>
-
-<!-- ==================== TOP-LEFT CONTEXT BAR ==================== -->
-<div class="fixed top-3 left-3 z-30 flex items-center gap-2 max-w-[calc(100vw-150px)]">
-  <div class="glass rounded-xl px-2.5 py-1.5 flex items-center gap-2 shadow-xl min-w-0">
-    <button id="btnOpenProjects" title="Danh sách dự án & file liên kết" class="p-1.5 rounded-lg hover:bg-white/10 text-[#0696d7] shrink-0">
-      <i data-lucide="folder-kanban" class="w-4 h-4"></i>
-    </button>
-    <div class="min-w-0 pr-2 border-r border-white/10">
-      <div class="flex items-center gap-1.5">
-        <span id="ctxFolderCode" class="text-[10px] font-mono text-[#38bdf8]">DA-WP70</span>
-        <span id="ctxRoleBadge" class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase">ADMIN</span>
+<!-- ==================== DEDICATED LOGIN PAGE ==================== -->
+<section id="loginPage" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto" style="background: radial-gradient(circle at top right, rgba(14,165,233,0.16), transparent 45%), var(--bg-app);">
+  <div class="w-full max-w-4xl grid md:grid-cols-5 panel rounded-2xl shadow-2xl overflow-hidden">
+    <!-- Left Brand Column -->
+    <div class="md:col-span-2 p-7 flex flex-col justify-between bg-gradient-to-br from-[#0284c7] to-[#0f172a] text-white">
+      <div>
+        <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/15 border border-white/20 text-xs font-semibold mb-6">
+          <i data-lucide="boxes" class="w-4 h-4"></i> THF 3D Viewer v3.1
+        </div>
+        <h1 class="text-2xl font-bold leading-snug">Quản lý & kiểm tra mô hình CAD 3D trực quan</h1>
+        <p class="text-xs text-sky-100/90 mt-3 leading-relaxed">
+          Tổ chức đồng bộ theo cây thư mục <strong>Dự án → File</strong> (Assembly, Part, Drawing Inventor), đo kích thước 3D nâng cao và chia sẻ nhanh cho khách hàng.
+        </p>
       </div>
-      <select id="ctxModelSelect" class="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer max-w-[200px] sm:max-w-[260px] truncate">
-        <option value="wp70" class="bg-[#1a1d24]">WP70_Main_Assembly.iam (3D)</option>
-        <option value="conveyor" class="bg-[#1a1d24]">Conveyor_SUS304_40x40.iam (3D)</option>
-      </select>
-    </div>
-    <button id="btnRoleSwitch" title="Chuyển vai trò Admin / Viewer / Guest" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] text-[#cbd5e1] shrink-0">
-      <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#38bdf8]"></i>
-      <span class="hidden sm:inline">Vai trò</span>
-    </button>
-  </div>
-</div>
-
-<!-- ==================== TOP-RIGHT VIEWCUBE WIDGET ==================== -->
-<div class="fixed top-3 right-3 z-30 flex flex-col items-end gap-1.5">
-  <div class="flex items-start gap-4 mr-1 mt-1">
-    <button id="vcHome" title="Home — Góc Isometric mặc định" class="w-7 h-7 rounded-lg glass hover:bg-[#0696d7] text-[#cbd5e1] hover:text-white flex items-center justify-center shadow-lg transition">
-      <i data-lucide="home" class="w-3.5 h-3.5"></i>
-    </button>
-    <div class="vc-scene">
-      <div id="vcCube" class="vc-cube">
-        <div class="vc-face vc-front" data-vc="front">FRONT</div>
-        <div class="vc-face vc-back" data-vc="back">BACK</div>
-        <div class="vc-face vc-right" data-vc="right">RIGHT</div>
-        <div class="vc-face vc-left" data-vc="left">LEFT</div>
-        <div class="vc-face vc-top" data-vc="top">TOP</div>
-        <div class="vc-face vc-bottom" data-vc="bottom">BOTTOM</div>
+      <div class="mt-6 space-y-2 text-xs text-sky-100/90">
+        <div class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-300"></i> Chuyển giao diện Sáng / Tối 1 chạm</div>
+        <div class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-300"></i> Phân quyền Admin / Viewer / Guest</div>
+        <div class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-300"></i> Đồng bộ trực tiếp lên GitHub Pages</div>
       </div>
     </div>
-  </div>
-  <div class="glass rounded-lg p-0.5 flex gap-0.5 text-[10px] shadow-lg">
-    <button id="camPersp" class="px-2 py-0.5 rounded bg-[#0696d7] text-white font-semibold">Persp</button>
-    <button id="camOrtho" class="px-2 py-0.5 rounded text-[#94a3b8] hover:text-white font-semibold">Ortho</button>
-  </div>
-</div>
 
-<!-- ==================== LEFT FLOATING PANEL: MODEL BROWSER ==================== -->
-<aside id="panelTree" class="fixed top-[4.5rem] left-3 bottom-24 w-72 max-w-[82vw] z-20 glass rounded-xl shadow-2xl flex flex-col overflow-hidden">
-  <div class="px-3 py-2.5 border-b border-white/10 flex items-center justify-between">
-    <div class="flex items-center gap-2 text-xs font-semibold text-white">
-      <i data-lucide="list-tree" class="w-4 h-4 text-[#0696d7]"></i>
-      Model Browser
-    </div>
-    <button id="btnCloseTree" class="p-1 rounded hover:bg-white/10 text-[#94a3b8]"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
-  </div>
-  <div class="p-2 border-b border-white/10 space-y-1.5">
-    <div class="relative">
-      <i data-lucide="search" class="w-3.5 h-3.5 text-[#64748b] absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-      <input id="treeSearch" placeholder="Tìm chi tiết / vật liệu..." class="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-[#111419] border border-white/10 text-xs text-white focus:outline-none focus:border-[#0696d7]" />
-    </div>
-    <div id="showAllBar" class="hidden flex items-center justify-between px-2 py-1 rounded-lg bg-[#0696d7]/15 border border-[#0696d7]/30 text-[10px]">
-      <span class="text-[#7dd3fc]">Đang ẩn/cô lập chi tiết</span>
-      <button id="btnShowAll" class="font-bold text-white hover:underline">Show All</button>
-    </div>
-  </div>
-  <div id="treeList" class="flex-1 overflow-y-auto p-1.5 space-y-0.5 text-xs"></div>
-</aside>
+    <!-- Right Auth Form Column -->
+    <div class="md:col-span-3 p-6 sm:p-8 flex flex-col justify-center">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <h2 class="text-lg font-bold">Đăng nhập hệ thống</h2>
+          <p class="text-xs muted">Chọn vai trò hoặc vào xem nhanh chế độ Khách</p>
+        </div>
+        <button id="btnThemeLogin" type="button" title="Đổi giao diện Sáng / Tối" class="p-2 rounded-xl card btn-ghost">
+          <i data-lucide="sun-moon" class="w-4 h-4 text-sky-500"></i>
+        </button>
+      </div>
 
-<!-- ==================== RIGHT FLOATING PANEL: PROPERTIES / MARKUPS ==================== -->
-<aside id="panelProps" class="fixed top-40 right-3 bottom-24 w-72 max-w-[82vw] z-20 glass rounded-xl shadow-2xl flex flex-col overflow-hidden">
-  <div class="px-2 py-1.5 border-b border-white/10 flex items-center justify-between gap-1">
-    <div class="flex gap-1 flex-1">
-      <button data-rtab="props" class="rtab-btn flex-1 py-1 rounded-lg text-[11px] font-semibold bg-[#0696d7] text-white">Properties</button>
-      <button data-rtab="markups" class="rtab-btn flex-1 py-1 rounded-lg text-[11px] font-semibold text-[#94a3b8] hover:text-white">Markups</button>
-      <button data-rtab="views" class="rtab-btn flex-1 py-1 rounded-lg text-[11px] font-semibold text-[#94a3b8] hover:text-white">Views</button>
-    </div>
-    <button id="btnCloseProps" class="p-1 rounded hover:bg-white/10 text-[#94a3b8]"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
-  </div>
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 gap-1.5 card p-1 rounded-xl mb-4">
+        <button id="tabAdmin" type="button" class="py-2 rounded-lg text-xs font-bold bg-[#0284c7] text-white flex items-center justify-center gap-1.5">
+          <i data-lucide="shield-check" class="w-4 h-4"></i> Quản trị viên
+        </button>
+        <button id="tabViewer" type="button" class="py-2 rounded-lg text-xs font-bold muted hover:text-sky-500 flex items-center justify-center gap-1.5">
+          <i data-lucide="eye" class="w-4 h-4"></i> Người xem
+        </button>
+      </div>
 
-  <!-- Properties Pane -->
-  <div id="rtab-props" class="rtab-pane flex-1 flex flex-col overflow-hidden">
-    <div class="p-2 border-b border-white/10">
-      <input id="propSearch" placeholder="Tìm thuộc tính..." class="w-full px-2.5 py-1 rounded-lg bg-[#111419] border border-white/10 text-[11px] text-white focus:outline-none focus:border-[#0696d7]" />
-    </div>
-    <div id="propsBody" class="flex-1 overflow-y-auto p-2.5 text-xs space-y-2.5"></div>
-  </div>
+      <!-- Admin Form -->
+      <div id="formAdmin" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">Email Quản trị viên</label>
+          <input id="inpAdminEmail" type="email" value="admin@thf3d.vn" class="w-full px-3.5 py-2.5 rounded-xl card text-sm focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Mật khẩu</label>
+          <input id="inpAdminPass" type="password" value="admin123" class="w-full px-3.5 py-2.5 rounded-xl card text-sm focus:outline-none focus:border-sky-500" />
+        </div>
+        <button id="btnDoAdmin" type="button" class="w-full py-2.5 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg transition">
+          <i data-lucide="log-in" class="w-4 h-4"></i> Đăng nhập Quản trị
+        </button>
+        <div class="text-[11px] muted card rounded-xl px-3 py-2">
+          Demo Admin: <strong class="text-sky-500">admin@thf3d.vn</strong> / <strong class="text-sky-500">admin123</strong>
+        </div>
+      </div>
 
-  <!-- Markups / Comments Pane -->
-  <div id="rtab-markups" class="rtab-pane hidden flex-1 flex flex-col overflow-hidden">
-    <div class="p-2 border-b border-white/10">
-      <button id="btnAddPinMode" class="w-full py-1.5 rounded-lg bg-[#0696d7] hover:bg-[#0284c7] text-white text-[11px] font-semibold flex items-center justify-center gap-1.5">
-        <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Click mô hình để ghim ghi chú
+      <!-- Viewer Form -->
+      <div id="formViewer" class="hidden space-y-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">Email Người xem</label>
+          <input id="inpViewerEmail" type="email" value="khach@congty.vn" class="w-full px-3.5 py-2.5 rounded-xl card text-sm focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Mật khẩu</label>
+          <input id="inpViewerPass" type="password" value="123456" class="w-full px-3.5 py-2.5 rounded-xl card text-sm focus:outline-none focus:border-sky-500" />
+        </div>
+        <button id="btnDoViewer" type="button" class="w-full py-2.5 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg transition">
+          <i data-lucide="log-in" class="w-4 h-4"></i> Đăng nhập Người xem
+        </button>
+        <div class="pt-2 border-t border-[var(--border)] flex gap-2">
+          <input id="inpShareCode" value="THF-WP70" placeholder="Nhập mã chia sẻ (VD: THF-WP70)" class="flex-1 px-3 py-2 rounded-xl card text-xs uppercase font-mono" />
+          <button id="btnDoShare" type="button" class="px-3.5 py-2 rounded-xl bg-sky-500/15 border border-sky-500/40 text-sky-500 font-semibold text-xs hover:bg-sky-500/25">Mở mã</button>
+        </div>
+      </div>
+
+      <!-- Guest Quick Access -->
+      <button id="btnDoGuest" type="button" class="mt-4 w-full py-2.5 rounded-xl card btn-ghost border-emerald-500/50 text-emerald-500 font-semibold text-xs flex items-center justify-center gap-2 transition">
+        <i data-lucide="globe" class="w-4 h-4"></i> Xem chế độ Khách (Không cần đăng nhập)
       </button>
     </div>
-    <div id="markupsList" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
   </div>
+</section>
 
-  <!-- Saved Views Pane -->
-  <div id="rtab-views" class="rtab-pane hidden flex-1 flex flex-col overflow-hidden">
-    <div class="p-2 border-b border-white/10">
-      <button id="btnSaveView" class="w-full py-1.5 rounded-lg bg-[#0696d7] hover:bg-[#0284c7] text-white text-[11px] font-semibold">+ Lưu góc nhìn hiện tại</button>
-    </div>
-    <div id="viewsList" class="flex-1 overflow-y-auto p-2 space-y-1.5"></div>
-  </div>
-</aside>
-
-<!-- ==================== BOTTOM-CENTER FLOATING TOOLBAR + SUB-TOOLBARS ==================== -->
-<div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 max-w-[96vw]">
-  <!-- Sub-toolbar: Section Analysis -->
-  <div id="subSection" class="hidden glass-dark rounded-xl px-3 py-2 flex flex-wrap items-center justify-center gap-2 shadow-2xl">
-    <div class="flex gap-1">
-      <button data-saxis="x" class="saxis-btn px-2 py-1 rounded text-[11px] font-bold bg-white/5 text-[#cbd5e1]">Plan X</button>
-      <button data-saxis="y" class="saxis-btn px-2 py-1 rounded text-[11px] font-bold bg-[#0696d7] text-white">Plan Y</button>
-      <button data-saxis="z" class="saxis-btn px-2 py-1 rounded text-[11px] font-bold bg-white/5 text-[#cbd5e1]">Plan Z</button>
-      <button data-saxis="box" class="saxis-btn px-2 py-1 rounded text-[11px] font-bold bg-white/5 text-[#cbd5e1]">Section Box</button>
-    </div>
-    <input id="secSlider" type="range" min="-2.6" max="2.6" step="0.05" value="1.5" class="adsk-slider w-36" />
-    <button id="btnSecFlip" class="px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-[10px] text-[#e2e8f0]">Flip</button>
-    <button id="btnSecPlane" class="px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-[10px] text-[#38bdf8]">Plane</button>
-    <button id="btnSecReset" class="px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-[10px] text-[#94a3b8]">Reset</button>
-  </div>
-
-  <!-- Sub-toolbar: Measure -->
-  <div id="subMeasure" class="hidden glass-dark rounded-xl px-3 py-2 flex flex-wrap items-center justify-center gap-1.5 shadow-2xl">
-    <div class="flex gap-1">
-      <button data-mmode="distance" class="mmode-btn px-2 py-1 rounded text-[11px] font-semibold bg-[#0696d7] text-white">Distance</button>
-      <button data-mmode="angle" class="mmode-btn px-2 py-1 rounded text-[11px] font-semibold bg-white/5 text-[#cbd5e1]">Angle</button>
-      <button data-mmode="area" class="mmode-btn px-2 py-1 rounded text-[11px] font-semibold bg-white/5 text-[#cbd5e1]">Area</button>
-      <button data-mmode="circle" class="mmode-btn px-2 py-1 rounded text-[11px] font-semibold bg-white/5 text-[#cbd5e1]">Circle / Ø</button>
-    </div>
-    <button id="btnFinishArea" class="hidden px-2 py-1 rounded bg-emerald-500 text-[#0c1118] text-[10px] font-bold">Hoàn tất</button>
-    <button id="btnSnapToggle" class="px-2 py-1 rounded border border-[#0696d7] text-[#38bdf8] text-[10px] font-semibold">Snap: ON</button>
-    <div class="flex gap-0.5 bg-[#0f1217] p-0.5 rounded">
-      <button data-unit="mm" class="unit-btn px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#0696d7] text-white">mm</button>
-      <button data-unit="cm" class="unit-btn px-1.5 py-0.5 rounded text-[10px] font-bold text-[#94a3b8]">cm</button>
-      <button data-unit="m" class="unit-btn px-1.5 py-0.5 rounded text-[10px] font-bold text-[#94a3b8]">m</button>
-    </div>
-    <button id="btnMsrClear" class="px-2 py-1 rounded bg-white/5 hover:text-rose-400 text-[10px] text-[#cbd5e1]">Clear All</button>
-  </div>
-
-  <!-- Sub-toolbar: Explode -->
-  <div id="subExplode" class="hidden glass-dark rounded-xl px-4 py-2 flex items-center gap-3 shadow-2xl">
-    <span class="text-[11px] text-[#cbd5e1] font-medium">Explode Model</span>
-    <input id="explodeSlider" type="range" min="0" max="100" value="0" class="adsk-slider w-44" />
-    <span id="explodePct" class="text-[11px] font-mono text-[#38bdf8] w-9 text-right">0%</span>
-  </div>
-
-  <!-- Sub-toolbar: Settings -->
-  <div id="subSettings" class="hidden glass-dark rounded-xl p-3 shadow-2xl w-72 space-y-2 text-[11px]">
-    <div class="flex justify-between items-center">
-      <span class="text-[#cbd5e1]">Viewport</span>
-      <div class="flex gap-1">
-        <button id="setGrid" class="px-2 py-0.5 rounded bg-[#0696d7]/25 border border-[#0696d7] text-[#38bdf8]">Grid</button>
-        <button id="setAxes" class="px-2 py-0.5 rounded bg-[#0696d7]/25 border border-[#0696d7] text-[#38bdf8]">Axes</button>
-        <button id="setShadow" class="px-2 py-0.5 rounded bg-[#0696d7]/25 border border-[#0696d7] text-[#38bdf8]">Shadows</button>
-        <button id="setTip" class="px-2 py-0.5 rounded bg-[#0696d7]/25 border border-[#0696d7] text-[#38bdf8]">Tooltip</button>
+<!-- ==================== WORKSPACE VIEW ==================== -->
+<section id="workspacePage" class="hidden fixed inset-0 flex flex-col">
+  <!-- Clean Top Header -->
+  <header class="h-13 panel px-3 py-2 flex items-center justify-between gap-2 z-30 shrink-0 shadow-sm">
+    <div class="flex items-center gap-2 min-w-0">
+      <button id="btnTogLeft" title="Đóng/mở cây thư mục" class="p-2 rounded-xl card btn-ghost text-sky-500">
+        <i data-lucide="panel-left" class="w-4 h-4"></i>
+      </button>
+      <div class="flex items-center gap-2 pr-3 border-r border-[var(--border)] min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-[#0284c7] text-white flex items-center justify-center shrink-0">
+          <i data-lucide="boxes" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="font-bold text-xs sm:text-sm truncate" id="hdrFileTitle">WP70_Main_Assembly.glb</span>
+            <span id="hdrRoleBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-500 border border-sky-500/30">ADMIN</span>
+          </div>
+          <div class="text-[11px] muted truncate" id="hdrBreadcrumb">DA-WP70 / Hộp giảm tốc trục vít WP70</div>
+        </div>
       </div>
     </div>
-    <div class="flex justify-between items-center">
-      <span class="text-[#cbd5e1]">Shading</span>
-      <div class="flex gap-1">
-        <button data-rmode="shaded" class="rmode-btn px-2 py-0.5 rounded bg-[#0696d7] text-white">Shaded</button>
-        <button data-rmode="wireframe" class="rmode-btn px-2 py-0.5 rounded bg-white/5 text-[#cbd5e1]">Wire</button>
-        <button data-rmode="ghost" class="rmode-btn px-2 py-0.5 rounded bg-white/5 text-[#cbd5e1]">Ghost</button>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnThemeWork" title="Đổi giao diện Sáng / Tối" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl card btn-ghost text-xs font-medium">
+        <i data-lucide="sun-moon" class="w-4 h-4 text-sky-500"></i>
+        <span class="hidden md:inline" id="themeLabel">Sáng / Tối</span>
+      </button>
+      <label id="btnUploadSTL" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-semibold cursor-pointer">
+        <i data-lucide="upload-cloud" class="w-4 h-4"></i> Upload STL
+        <input id="inpUploadSTL" type="file" accept=".stl" class="hidden" />
+      </label>
+      <button id="btnLiveSync" class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+        <i data-lucide="cloud-upload" class="w-4 h-4"></i> Cập nhật Live
+      </button>
+      <button id="btnTogRight" title="Đóng/mở thuộc tính" class="p-2 rounded-xl card btn-ghost text-sky-500">
+        <i data-lucide="panel-right" class="w-4 h-4"></i>
+      </button>
+      <button id="btnSignOut" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl card btn-ghost text-xs font-medium">
+        <i data-lucide="log-out" class="w-4 h-4"></i>
+        <span id="signOutText" class="hidden sm:inline">Đăng xuất</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main 3D Stage -->
+  <div id="stageWrap" class="flex-1 relative overflow-hidden">
+    <canvas id="canvas3d" class="w-full h-full block"></canvas>
+    <div id="overlayLayer" class="absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
+    <div id="hoverTip" class="hidden fixed z-40 pointer-events-none px-2.5 py-1 rounded-lg panel text-xs font-semibold shadow-lg"></div>
+
+    <!-- Top-Right ViewCube -->
+    <div class="absolute top-3 right-3 z-20 flex flex-col items-end gap-2">
+      <div class="flex items-start gap-3.5 mr-1 mt-1">
+        <button id="btnHome" title="Góc nhìn Isometric chuẩn" class="w-8 h-8 rounded-xl panel btn-ghost flex items-center justify-center shadow-md">
+          <i data-lucide="home" class="w-4 h-4 text-sky-500"></i>
+        </button>
+        <div class="vc-scene">
+          <div id="vcCube" class="vc-cube">
+            <div class="vc-face vc-front" data-vc="front">FRONT</div>
+            <div class="vc-face vc-back" data-vc="back">BACK</div>
+            <div class="vc-face vc-right" data-vc="right">RIGHT</div>
+            <div class="vc-face vc-left" data-vc="left">LEFT</div>
+            <div class="vc-face vc-top" data-vc="top">TOP</div>
+            <div class="vc-face vc-bottom" data-vc="bottom">BOTTOM</div>
+          </div>
+        </div>
+      </div>
+      <div class="panel rounded-xl p-0.5 flex gap-0.5 text-[11px] shadow-md">
+        <button id="btnPersp" class="px-2.5 py-1 rounded-lg bg-[#0284c7] text-white font-semibold">Phối cảnh</button>
+        <button id="btnOrtho" class="px-2.5 py-1 rounded-lg muted hover:text-sky-500 font-semibold">Trực giao</button>
       </div>
     </div>
-    <div class="flex justify-between items-center">
-      <span class="text-[#cbd5e1]">Environment</span>
-      <select id="envSelect" class="bg-[#111419] border border-white/10 rounded px-2 py-0.5 text-white">
-        <option value="studio">Dark Studio</option>
-        <option value="daylight">Soft Daylight</option>
-        <option value="industrial">Contrast Blueprint</option>
-      </select>
+
+    <!-- LEFT PANEL: PROJECT -> FILE TREE & MODEL TREE -->
+    <aside id="leftPanel" class="absolute top-3 left-3 bottom-24 w-80 max-w-[86vw] z-20 panel rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="p-2 border-b border-[var(--border)] grid grid-cols-2 gap-1.5">
+        <button data-ltab="projects" class="ltab-btn py-2 rounded-xl text-xs font-bold bg-[#0284c7] text-white flex items-center justify-center gap-1.5">
+          <i data-lucide="folder-tree" class="w-3.5 h-3.5"></i> Dự án → File
+        </button>
+        <button data-ltab="parts" class="ltab-btn py-2 rounded-xl text-xs font-bold muted hover:text-sky-500 flex items-center justify-center gap-1.5">
+          <i data-lucide="layers" class="w-3.5 h-3.5"></i> Chi tiết 3D
+        </button>
+      </div>
+
+      <!-- TAB 1: PROJECT -> FILE TREE -->
+      <div id="pane-projects" class="ltab-pane flex-1 flex flex-col overflow-hidden">
+        <div class="p-2.5 border-b border-[var(--border)] space-y-2">
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="projSearch" placeholder="Tìm dự án hoặc tên file..." class="w-full pl-8 pr-3 py-1.5 rounded-xl card text-xs focus:outline-none focus:border-sky-500" />
+          </div>
+          <div id="adminTreeActions" class="flex gap-1.5">
+            <button id="btnNewFolder" class="flex-1 py-1.5 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] font-semibold">+ Thư mục</button>
+            <button id="btnNewFile" class="flex-1 py-1.5 rounded-xl card btn-ghost text-[11px] font-semibold text-sky-500">+ File CAD</button>
+          </div>
+        </div>
+        <div id="projectTreeList" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
+      </div>
+
+      <!-- TAB 2: 3D MODEL PARTS TREE -->
+      <div id="pane-parts" class="ltab-pane hidden flex-1 flex flex-col overflow-hidden">
+        <div class="p-2.5 border-b border-[var(--border)] space-y-2">
+          <input id="partSearch" placeholder="Tìm tên chi tiết 3D..." class="w-full px-3 py-1.5 rounded-xl card text-xs focus:outline-none focus:border-sky-500" />
+          <div id="showAllWrap" class="hidden flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-[11px]">
+            <span class="text-sky-500 font-medium">Đang ẩn/cô lập chi tiết</span>
+            <button id="btnShowAllParts" class="font-bold text-sky-500 hover:underline">Hiện tất cả</button>
+          </div>
+        </div>
+        <div id="partsTreeList" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+      </div>
+    </aside>
+
+    <!-- RIGHT PANEL: PROPERTIES / MEASUREMENTS / PINS -->
+    <aside id="rightPanel" class="absolute top-40 right-3 bottom-24 w-76 max-w-[84vw] z-20 panel rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="p-2 border-b border-[var(--border)] grid grid-cols-3 gap-1">
+        <button data-rtab="props" class="rtab-btn py-1.5 rounded-lg text-[11px] font-bold bg-[#0284c7] text-white">Thuộc tính</button>
+        <button data-rtab="measures" class="rtab-btn py-1.5 rounded-lg text-[11px] font-bold muted hover:text-sky-500">Đo (<span id="msrCnt">0</span>)</button>
+        <button data-rtab="pins" class="rtab-btn py-1.5 rounded-lg text-[11px] font-bold muted hover:text-sky-500">Ghi chú</button>
+      </div>
+      <div id="rpane-props" class="rtab-pane flex-1 overflow-y-auto p-3 text-xs space-y-2.5"></div>
+      <div id="rpane-measures" class="rtab-pane hidden flex-1 flex flex-col overflow-hidden">
+        <div class="p-2 border-b border-[var(--border)]">
+          <button id="btnClearMsrPanel" class="w-full py-1.5 rounded-xl border border-rose-500/40 text-rose-500 text-xs font-semibold hover:bg-rose-500/10">Xóa tất cả phép đo</button>
+        </div>
+        <div id="msrList" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
+      </div>
+      <div id="rpane-pins" class="rtab-pane hidden flex-1 flex flex-col overflow-hidden">
+        <div id="saveViewBar" class="p-2 border-b border-[var(--border)]">
+          <button id="btnSaveCamView" class="w-full py-1.5 rounded-xl bg-[#0284c7] text-white text-xs font-semibold">+ Lưu góc nhìn hiện tại</button>
+        </div>
+        <div id="pinsViewsList" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
+      </div>
+    </aside>
+
+    <!-- BOTTOM FLOATING TOOLBAR (CLEAR ICON + LABEL) -->
+    <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 max-w-[96vw]">
+      <!-- Sub-bar: Measure -->
+      <div id="subMeasure" class="hidden panel rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-center gap-2 shadow-2xl">
+        <div class="flex gap-1">
+          <button data-mmode="distance" class="mmode-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#0284c7] text-white">Khoảng cách</button>
+          <button data-mmode="area" class="mmode-btn px-2.5 py-1 rounded-lg text-xs font-semibold card">Diện tích</button>
+          <button data-mmode="circle" class="mmode-btn px-2.5 py-1 rounded-lg text-xs font-semibold card">Đường tròn Ø</button>
+          <button data-mmode="angle" class="mmode-btn px-2.5 py-1 rounded-lg text-xs font-semibold card">Góc °</button>
+        </div>
+        <button id="btnEndArea" class="hidden px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">Hoàn tất vùng</button>
+        <button id="btnSnap" class="px-2.5 py-1 rounded-lg border border-sky-500 text-sky-500 text-xs font-semibold">Snap: Bật</button>
+        <div class="flex gap-0.5 card p-0.5 rounded-lg">
+          <button data-unit="mm" class="unit-btn px-2 py-0.5 rounded text-xs font-bold bg-[#0284c7] text-white">mm</button>
+          <button data-unit="cm" class="unit-btn px-2 py-0.5 rounded text-xs font-bold muted">cm</button>
+          <button data-unit="m" class="unit-btn px-2 py-0.5 rounded text-xs font-bold muted">m</button>
+        </div>
+      </div>
+
+      <!-- Sub-bar: Section -->
+      <div id="subSection" class="hidden panel rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-center gap-2 shadow-2xl">
+        <div class="flex gap-1">
+          <button data-saxis="x" class="saxis-btn px-2.5 py-1 rounded-lg text-xs font-bold card">Mặt X</button>
+          <button data-saxis="y" class="saxis-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[#0284c7] text-white">Mặt Y</button>
+          <button data-saxis="z" class="saxis-btn px-2.5 py-1 rounded-lg text-xs font-bold card">Mặt Z</button>
+          <button data-saxis="box" class="saxis-btn px-2.5 py-1 rounded-lg text-xs font-bold card">Hộp cắt</button>
+        </div>
+        <input id="secSlider" type="range" min="-2.6" max="2.6" step="0.05" value="1.5" class="cad-range w-36" />
+        <button id="btnSecFlip" class="px-2.5 py-1 rounded-lg card btn-ghost text-xs font-medium">Đảo chiều</button>
+        <button id="btnSecReset" class="px-2.5 py-1 rounded-lg card btn-ghost text-xs font-medium text-rose-500">Tắt cắt</button>
+      </div>
+
+      <!-- Sub-bar: Explode -->
+      <div id="subExplode" class="hidden panel rounded-2xl px-4 py-2 flex items-center gap-3 shadow-2xl">
+        <span class="text-xs font-semibold">Tách lớp lắp ráp</span>
+        <input id="explodeSlider" type="range" min="0" max="100" value="0" class="cad-range w-44" />
+        <span id="explodePct" class="text-xs font-mono font-bold text-sky-500 w-10 text-right">0%</span>
+      </div>
+
+      <!-- Sub-bar: Settings -->
+      <div id="subSettings" class="hidden panel rounded-2xl p-3 shadow-2xl w-72 space-y-2.5 text-xs">
+        <div class="flex justify-between items-center">
+          <span class="font-medium">Hiển thị</span>
+          <div class="flex gap-1">
+            <button id="optGrid" class="px-2 py-1 rounded-lg bg-sky-500/15 border border-sky-500 text-sky-500 font-semibold">Lưới</button>
+            <button id="optAxes" class="px-2 py-1 rounded-lg bg-sky-500/15 border border-sky-500 text-sky-500 font-semibold">Trục</button>
+            <button id="optShadow" class="px-2 py-1 rounded-lg bg-sky-500/15 border border-sky-500 text-sky-500 font-semibold">Bóng</button>
+          </div>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="font-medium">Chế độ xem</span>
+          <div class="flex gap-1">
+            <button data-rmode="shaded" class="rmode-btn px-2 py-1 rounded-lg bg-[#0284c7] text-white font-semibold">Đặc</button>
+            <button data-rmode="wireframe" class="rmode-btn px-2 py-1 rounded-lg card font-semibold">Khung dây</button>
+            <button data-rmode="ghost" class="rmode-btn px-2 py-1 rounded-lg card font-semibold">X-Ray</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Toolbar -->
+      <nav class="panel rounded-2xl px-2 py-1.5 shadow-2xl flex items-center gap-1 overflow-x-auto max-w-full">
+        <button data-tool="orbit" class="tbtn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#0284c7] text-white whitespace-nowrap"><i data-lucide="orbit" class="w-4 h-4"></i><span>Xoay</span></button>
+        <button data-tool="pan" class="tbtn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold btn-ghost whitespace-nowrap"><i data-lucide="hand" class="w-4 h-4"></i><span>Kéo</span></button>
+        <button data-tool="measure" class="tbtn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold btn-ghost whitespace-nowrap"><i data-lucide="ruler" class="w-4 h-4"></i><span>Đo đạc</span></button>
+        <button data-tool="section" class="tbtn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold btn-ghost whitespace-nowrap"><i data-lucide="scissors" class="w-4 h-4"></i><span>Mặt cắt</span></button>
+        <button data-tool="explode" class="tbtn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold btn-ghost whitespace-nowrap"><i data-lucide="boxes" class="w-4 h-4"></i><span>Tách lớp</span></button>
+        <button id="toolPin" data-tool="pin" class="tbtn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold btn-ghost whitespace-nowrap"><i data-lucide="map-pin" class="w-4 h-4"></i><span>Ghi chú</span></button>
+        <div class="w-px h-6 bg-[var(--border)] mx-0.5"></div>
+        <button id="btnFit" title="Vừa khung hình" class="p-2 rounded-xl btn-ghost"><i data-lucide="scan" class="w-4 h-4"></i></button>
+        <button id="btnSettings" title="Cài đặt hiển thị" class="p-2 rounded-xl btn-ghost"><i data-lucide="settings" class="w-4 h-4"></i></button>
+        <button id="btnFull" title="Toàn màn hình" class="p-2 rounded-xl btn-ghost"><i data-lucide="maximize" class="w-4 h-4"></i></button>
+      </nav>
     </div>
   </div>
+</section>
 
-  <!-- Main Autodesk Viewer Style Floating Toolbar -->
-  <nav class="glass-dark rounded-xl px-1.5 py-1.5 shadow-2xl flex items-center gap-0.5 overflow-x-auto max-w-full">
-    <button data-tool="orbit" title="Orbit (Chuột trái)" class="tbtn p-2 rounded-lg bg-[#0696d7] text-white"><i data-lucide="orbit" class="w-4 h-4"></i></button>
-    <button data-tool="pan" title="Pan (Kéo)" class="tbtn p-2 rounded-lg text-[#cbd5e1] hover:bg-white/10"><i data-lucide="hand" class="w-4 h-4"></i></button>
-    <button id="btnFit" title="Fit to View" class="p-2 rounded-lg text-[#cbd5e1] hover:bg-white/10"><i data-lucide="scan" class="w-4 h-4"></i></button>
-    <div class="w-px h-5 bg-white/15 mx-1"></div>
-    <button id="btnTogTree" title="Model Browser" class="p-2 rounded-lg bg-[#0696d7]/25 text-[#38bdf8]"><i data-lucide="list-tree" class="w-4 h-4"></i></button>
-    <button id="btnTogProps" title="Properties" class="p-2 rounded-lg bg-[#0696d7]/25 text-[#38bdf8]"><i data-lucide="sliders-horizontal" class="w-4 h-4"></i></button>
-    <div class="w-px h-5 bg-white/15 mx-1"></div>
-    <button data-tool="section" title="Section Analysis / Clipping" class="tbtn p-2 rounded-lg text-[#cbd5e1] hover:bg-white/10"><i data-lucide="scissors" class="w-4 h-4"></i></button>
-    <button data-tool="measure" title="Measure (Distance / Angle / Area / Circle)" class="tbtn p-2 rounded-lg text-[#cbd5e1] hover:bg-white/10"><i data-lucide="ruler" class="w-4 h-4"></i></button>
-    <button data-tool="explode" title="Explode Model" class="tbtn p-2 rounded-lg text-[#cbd5e1] hover:bg-white/10"><i data-lucide="boxes" class="w-4 h-4"></i></button>
-    <button data-tool="pin" title="Markups / 3D Comments" class="tbtn p-2 rounded-lg text-[#cbd5e1] hover:bg-white/10"><i data-lucide="message-square-plus" class="w-4 h-4"></i></button>
-    <div class="w-px h-5 bg-white/15 mx-1"></div>
-    <button id="btnTogSettings" title="Settings" class="p-2 rounded-lg text-[#cbd5e1] hover:bg-white/10"><i data-lucide="settings" class="w-4 h-4"></i></button>
-    <button id="btnFullscreen" title="Fullscreen" class="p-2 rounded-lg text-[#cbd5e1] hover:bg-white/10"><i data-lucide="maximize" class="w-4 h-4"></i></button>
-  </nav>
+<!-- ==================== MODAL: CREATE FOLDER / ADD CAD FILE ==================== -->
+<div id="crudModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="w-full max-w-md panel rounded-2xl shadow-2xl overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+      <h3 id="crudTitle" class="text-sm font-bold">Thêm mới</h3>
+      <button id="btnCloseCrud" class="p-1 rounded-lg btn-ghost"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div id="crudBody" class="p-5 space-y-3 text-xs"></div>
+  </div>
 </div>
 
-<!-- ==================== PROJECTS & LINKED INVENTOR FILES MODAL ==================== -->
-<div id="projectsModal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="w-full max-w-3xl max-h-[82vh] glass-dark rounded-2xl shadow-2xl flex flex-col overflow-hidden">
-    <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
-      <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="folder-kanban" class="w-4 h-4 text-[#0696d7]"></i> Thư mục Dự án & File liên kết (Assembly / Part / Drawing)</h2>
-      <button id="btnCloseProjects" class="p-1 rounded hover:bg-white/10 text-[#94a3b8]"><i data-lucide="x" class="w-4 h-4"></i></button>
+<!-- ==================== MODAL: LIVE SYNC GITHUB ==================== -->
+<div id="syncModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="w-full max-w-md panel rounded-2xl shadow-2xl overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+      <h3 class="text-sm font-bold flex items-center gap-2"><i data-lucide="cloud-upload" class="w-4 h-4 text-emerald-500"></i> Cập nhật trực tiếp lên GitHub</h3>
+      <button id="btnCloseSync" class="p-1 rounded-lg btn-ghost"><i data-lucide="x" class="w-4 h-4"></i></button>
     </div>
-    <div id="projectsBody" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
+    <div class="p-5 space-y-3 text-xs">
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] muted mb-1">Repository</label>
+          <input id="syncRepo" value="UtahRaptor-12/thf-3d-viewer" class="w-full px-2.5 py-2 rounded-xl card font-mono text-[11px]" />
+        </div>
+        <div>
+          <label class="block text-[11px] muted mb-1">Nhánh</label>
+          <input id="syncBranch" value="main" class="w-full px-2.5 py-2 rounded-xl card font-mono text-[11px]" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-[11px] muted mb-1">GitHub Fine-Grained Token (Contents: Read & write)</label>
+        <input id="syncToken" type="password" placeholder="github_pat_..." class="w-full px-2.5 py-2 rounded-xl card font-mono text-[11px]" />
+      </div>
+      <div id="syncMsg" class="p-2.5 rounded-xl card muted">Sẵn sàng lưu cục bộ hoặc đẩy trực tiếp lên GitHub.</div>
+      <div class="flex gap-2">
+        <button id="btnSyncLocal" class="flex-1 py-2 rounded-xl card btn-ghost font-semibold">Lưu cục bộ</button>
+        <button id="btnSyncGitHub" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Đẩy Live</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -295,71 +447,100 @@
   lucide.createIcons();
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-  function toast(msg, color = '#0696d7') {
-    const d = document.createElement('div');
-    d.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-white glass-dark shadow-xl';
-    d.style.borderColor = color;
-    d.textContent = msg;
-    $('toastBox').appendChild(d);
-    setTimeout(() => d.remove(), 2200);
+  function toast(msg, color = '#0284c7') {
+    const el = document.createElement('div');
+    el.className = 'px-3.5 py-2 rounded-xl panel text-xs font-semibold shadow-xl';
+    el.style.borderColor = color;
+    el.textContent = msg;
+    $('toastBox').appendChild(el);
+    setTimeout(() => el.remove(), 2300);
   }
 
-  // ---- STATE ----
+  // ---- THEME TOGGLE ----
+  let isLight = false;
+  function applyTheme() {
+    document.documentElement.classList.toggle('theme-light', isLight);
+    if (scene) scene.background.set(isLight ? '#dde6f0' : '#181c24');
+    if (gridHelper) {
+      gridHelper.material.opacity = isLight ? 0.45 : 0.7;
+      gridHelper.material.transparent = true;
+    }
+    $('themeLabel').textContent = isLight ? 'Giao diện Tối' : 'Giao diện Sáng';
+  }
+
+  // ---- STATE: PROJECT -> FILE TREE ----
   const state = {
     role: 'admin',
-    modelKey: 'wp70',
+    userLabel: 'Admin',
+    activeFolderId: 'fld-wp70',
+    activeFileId: 'f-wp70-glb',
+    expandedFolders: { 'fld-wp70': true, 'fld-bt304': true, 'fld-bkx': false },
     tool: 'orbit',
-    sectionMode: 'y',
-    sectionEnabled: false,
-    sectionPos: 1.5,
-    sectionFlip: false,
-    showSecPlane: true,
     measureMode: 'distance',
     measureUnit: 'mm',
     snap: true,
     pendingPts: [],
     measurements: [],
+    sectionEnabled: false,
+    sectionMode: 'y',
+    sectionPos: 1.5,
+    sectionFlip: false,
     explode: 0,
-    selectedId: null,
-    hoveredId: null,
+    selectedPartId: null,
+    hoveredPartId: null,
     hiddenIds: [],
     isolatedId: null,
     renderMode: 'shaded',
     showGrid: true,
     showAxes: true,
     showShadows: true,
-    showTooltip: true,
-    isOrtho: false,
-    savedViews: [
-      { id: 'v1', name: 'Isometric Home', pos: [4.8, 3.3, 5.2], tgt: [0, 0.9, 0] },
-      { id: 'v2', name: 'Mặt bích trước & trục', pos: [2.4, 1.9, 4.1], tgt: [0, 1.15, 0.5] }
-    ],
-    pins: [
-      { id: 'p1', title: 'Kiểm tra lỗ ổ bi Ø62 H7', note: 'Đảm bảo dung sai lắp ghép trước khi ép phớt chắn dầu.', pos: [0, 1.15, 1.3], cam: [1.8, 2.2, 4.1], tgt: [0, 1.15, 0.5], author: 'Admin' }
-    ],
     folders: [
       {
-        code: 'DA-WP70', name: 'Hộp giảm tốc trục vít WP70', modelKey: 'wp70', isPublic: true,
+        id: 'fld-wp70', code: 'DA-WP70', name: 'Hộp giảm tốc trục vít WP70', isPublic: true,
         files: [
-          { name: 'WP70_Main_Assembly.iam', kind: 'Assembly', web3D: false },
-          { name: 'WP70_Main_Assembly.glb', kind: '3D Web', web3D: true },
-          { name: 'WP70_Housing_FC200.ipt', kind: 'Part', web3D: false },
-          { name: 'WP70_OutputShaft_C45.ipt', kind: 'Part', web3D: false },
-          { name: 'WP70_Main_Drawing.idw', kind: 'Drawing', web3D: false }
+          { id: 'f-wp70-glb', name: 'WP70_Main_Assembly.glb', kind: '3D', sampleKey: 'wp70', note: 'Bản xem 3D trực tiếp trên web' },
+          { id: 'f-wp70-iam', name: 'WP70_Main_Assembly.iam', kind: 'ASM', note: 'Cụm lắp ráp gốc Inventor 2027' },
+          { id: 'f-wp70-ipt1', name: 'WP70_Housing_FC200.ipt', kind: 'PART', note: 'Vỏ gang FC200, gia công lỗ Ø62 H7' },
+          { id: 'f-wp70-ipt2', name: 'WP70_OutputShaft_C45.ipt', kind: 'PART', note: 'Trục ra Ø28 thép C45' },
+          { id: 'f-wp70-idw', name: 'WP70_Main_Drawing.idw', kind: 'DWG', note: 'Bản vẽ lắp tổng thể kèm BOM' },
+          { id: 'f-wp70-pdf', name: 'WP70_Housing_Drawing.pdf', kind: 'DWG', note: 'Bản vẽ PDF xuất xưởng gia công' }
         ]
       },
       {
-        code: 'DA-BT304', name: 'Băng tải thực phẩm Inox 304', modelKey: 'conveyor', isPublic: true,
+        id: 'fld-bt304', code: 'DA-BT304', name: 'Băng tải thực phẩm Inox 304', isPublic: true,
         files: [
-          { name: 'Conveyor_SUS304_40x40.iam', kind: 'Assembly', web3D: false },
-          { name: 'Conveyor_SUS304_40x40.glb', kind: '3D Web', web3D: true },
-          { name: 'Conveyor_Layout_GA.dwg', kind: 'Drawing', web3D: false }
+          { id: 'f-bt-glb', name: 'Conveyor_SUS304_40x40.glb', kind: '3D', sampleKey: 'conveyor', note: 'Bản xem 3D trực tiếp trên web' },
+          { id: 'f-bt-iam', name: 'Conveyor_SUS304_40x40.iam', kind: 'ASM', note: 'Khung hộp Inox 304 40x40x3' },
+          { id: 'f-bt-dwg', name: 'Conveyor_Layout_GA.dwg', kind: 'DWG', note: 'Bản vẽ bố trí chung AutoCAD' }
+        ]
+      },
+      {
+        id: 'fld-bkx', code: 'DA-BKX-NB', name: 'Bồn khuấy Inox 304 (Nội bộ)', isPublic: false,
+        files: [
+          { id: 'f-bkx-iam', name: 'Tank_Agitator_500L.iam', kind: 'ASM', note: 'Chỉ Admin & Viewer nội bộ xem được' }
         ]
       }
+    ],
+    pins: [
+      { id: 'p1', title: 'Kiểm tra dung sai ổ bi Ø62 H7', note: 'Đảm bảo khe hở lắp ghép trước khi ép phớt chắn dầu.', pos: [0, 1.15, 1.3], cam: [1.9, 2.2, 4.1], tgt: [0, 1.15, 0.4] }
+    ],
+    savedViews: [
+      { id: 'v1', name: 'Góc Isometric chuẩn', pos: [4.8, 3.3, 5.2], tgt: [0, 0.9, 0] },
+      { id: 'v2', name: 'Cận cảnh mặt bích & trục ra', pos: [2.4, 1.9, 4.1], tgt: [0, 1.15, 0.5] }
     ]
   };
 
-  // ---- THREE.JS ENGINE ----
+  // Load local persistence if available
+  const STORE_KEY = 'thf_3d_v31_tree';
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (Array.isArray(p.folders)) state.folders = p.folders;
+    }
+  } catch {}
+
+  // ---- THREE.JS SETUP ----
   const canvas = $('canvas3d');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -367,17 +548,15 @@
   renderer.localClippingEnabled = true;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#14171c');
+  scene.background = new THREE.Color('#181c24');
 
-  const perspCam = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.05, 160);
+  const perspCam = new THREE.PerspectiveCamera(40, 1, 0.05, 160);
   const orthoCam = new THREE.OrthographicCamera(-4, 4, 3, -3, 0.05, 160);
   let activeCam = perspCam;
 
-  const ambLight = new THREE.AmbientLight(0xffffff, 0.45);
+  const ambLight = new THREE.AmbientLight(0xffffff, 0.52);
   const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
-  dirLight.position.set(6, 10, 6);
-  dirLight.castShadow = true;
-  dirLight.shadow.mapSize.set(2048, 2048);
+  dirLight.position.set(6, 10, 6); dirLight.castShadow = true; dirLight.shadow.mapSize.set(2048, 2048);
   const rimLight = new THREE.DirectionalLight(0x7cc7ff, 0.45);
   rimLight.position.set(-6, 4, -5);
   scene.add(ambLight, dirLight, rimLight);
@@ -392,20 +571,10 @@
 
   const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.5);
   const boxPlanes = [
-    new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1.5),
-    new THREE.Plane(new THREE.Vector3(1, 0, 0), 1.5),
-    new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.5),
-    new THREE.Plane(new THREE.Vector3(0, 1, 0), 1.5),
-    new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.5),
-    new THREE.Plane(new THREE.Vector3(0, 0, 1), 1.5)
+    new THREE.Plane(new THREE.Vector3(-1,0,0), 1.5), new THREE.Plane(new THREE.Vector3(1,0,0), 1.5),
+    new THREE.Plane(new THREE.Vector3(0,-1,0), 1.5), new THREE.Plane(new THREE.Vector3(0,1,0), 1.5),
+    new THREE.Plane(new THREE.Vector3(0,0,-1), 1.5), new THREE.Plane(new THREE.Vector3(0,0,1), 1.5)
   ];
-  const secPlaneVis = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.5, 5.5),
-    new THREE.MeshBasicMaterial({ color: 0x0696d7, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
-  );
-  secPlaneVis.visible = false;
-  scene.add(secPlaneVis);
-
   let parts = [];
 
   const camCtrl = { tgt: new THREE.Vector3(0, 0.9, 0), theta: 0.72, phi: 1.06, radius: 7.4, flyPos: null, flyTgt: null };
@@ -415,116 +584,100 @@
     const pz = camCtrl.tgt.z + camCtrl.radius * Math.sin(camCtrl.phi) * Math.cos(camCtrl.theta);
     perspCam.position.set(px, py, pz); perspCam.lookAt(camCtrl.tgt);
     orthoCam.position.set(px, py, pz); orthoCam.lookAt(camCtrl.tgt);
-    const asp = window.innerWidth / Math.max(1, window.innerHeight);
-    const h = camCtrl.radius * 0.42;
-    orthoCam.left = -h * asp; orthoCam.right = h * asp; orthoCam.top = h; orthoCam.bottom = -h;
+    const w = $('stageWrap').clientWidth || window.innerWidth;
+    const h = $('stageWrap').clientHeight || (window.innerHeight - 52);
+    const asp = w / Math.max(1, h), hh = camCtrl.radius * 0.42;
+    orthoCam.left = -hh * asp; orthoCam.right = hh * asp; orthoCam.top = hh; orthoCam.bottom = -hh;
     orthoCam.updateProjectionMatrix();
-
-    // Sync CSS 3D ViewCube rotation
     const rotX = -((Math.PI / 2) - camCtrl.phi) * 180 / Math.PI;
     const rotY = -(camCtrl.theta * 180 / Math.PI);
     $('vcCube').style.transform = `rotateX(${rotX.toFixed(1)}deg) rotateY(${rotY.toFixed(1)}deg)`;
   }
   function flyTo(pos, tgt) { camCtrl.flyPos = new THREE.Vector3(...pos); camCtrl.flyTgt = new THREE.Vector3(...tgt); }
-
   function resize() {
-    const w = window.innerWidth, h = window.innerHeight;
+    const w = $('stageWrap').clientWidth || window.innerWidth;
+    const h = $('stageWrap').clientHeight || (window.innerHeight - 52);
     renderer.setSize(w, h, false);
     perspCam.aspect = w / Math.max(1, h); perspCam.updateProjectionMatrix();
     updateCam();
   }
   window.addEventListener('resize', resize);
-  resize();
 
   function mkPart(d) {
     const geo = d.geo === 'box' ? new THREE.BoxGeometry(...d.args) : new THREE.CylinderGeometry(...d.args);
     const mat = new THREE.MeshStandardMaterial({ color: d.color, metalness: d.metal, roughness: d.rough, side: THREE.DoubleSide, clipShadows: true });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(...d.pos);
-    if (d.rot) mesh.rotation.set(...d.rot);
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    mesh.userData = { id: d.id, name: d.name, code: d.code, matName: d.matName, baseColor: d.color, basePos: new THREE.Vector3(...d.pos), exp: new THREE.Vector3(...d.exp) };
-    return mesh;
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(...d.pos); if (d.rot) m.rotation.set(...d.rot);
+    m.castShadow = true; m.receiveShadow = true;
+    m.userData = { id: d.id, code: d.code, name: d.name, matName: d.matName, baseColor: d.color, basePos: new THREE.Vector3(...d.pos), exp: new THREE.Vector3(...d.exp) };
+    return m;
   }
 
-  function loadAssembly(key) {
-    state.modelKey = key; state.selectedId = null; state.hiddenIds = []; state.isolatedId = null;
+  function load3DFile(folder, file) {
+    state.activeFolderId = folder.id;
+    state.activeFileId = file.id;
+    $('hdrFileTitle').textContent = file.name;
+    $('hdrBreadcrumb').textContent = `${folder.code} / ${folder.name}`;
+
+    state.selectedPartId = null; state.hiddenIds = []; state.isolatedId = null;
     state.measurements = []; state.pendingPts = []; state.explode = 0;
     $('explodeSlider').value = '0'; $('explodePct').textContent = '0%';
     while (modelGroup.children.length) modelGroup.remove(modelGroup.children[0]);
     parts = [];
-    const defs = key === 'conveyor' ? [
-      { id: 'c1', code: 'SUS-FL-01', name: 'Khung sườn trái Inox 304 (40x40x3)', matName: 'SUS304', geo: 'box', args: [4.2, 0.18, 0.08], pos: [0, 0.9, -0.52], exp: [0,0,-0.8], color: '#c2cbd6', metal: 0.82, rough: 0.28 },
-      { id: 'c2', code: 'SUS-FR-02', name: 'Khung sườn phải Inox 304 (40x40x3)', matName: 'SUS304', geo: 'box', args: [4.2, 0.18, 0.08], pos: [0, 0.9, 0.52], exp: [0,0,0.8], color: '#c2cbd6', metal: 0.82, rough: 0.28 },
-      { id: 'c3', code: 'BELT-PU-03', name: 'Dây belt PU thực phẩm', matName: 'Food-grade PU', geo: 'box', args: [4.0, 0.07, 0.92], pos: [0, 1.0, 0], exp: [0,0.9,0], color: '#0077b6', metal: 0.1, rough: 0.65 },
-      { id: 'c4', code: 'ROL-DR-04', name: 'Con lăn chủ động (Cao su)', matName: 'Rubber / SUS304', geo: 'cyl', args: [0.14, 0.14, 0.98, 28], pos: [-2.0, 0.96, 0], rot: [Math.PI/2,0,0], exp: [-1.1,0,0], color: '#2b303a', metal: 0.25, rough: 0.82 },
-      { id: 'c5', code: 'ROL-ID-05', name: 'Con lăn bị động (SUS304)', matName: 'SUS304 Machined', geo: 'cyl', args: [0.14, 0.14, 0.98, 28], pos: [2.0, 0.96, 0], rot: [Math.PI/2,0,0], exp: [1.1,0,0], color: '#d4dce6', metal: 0.88, rough: 0.22 },
-      { id: 'c6', code: 'LEG-30-06', name: 'Cụm chân hộp 30x30x3', matName: 'SUS304', geo: 'box', args: [3.2, 0.78, 0.98], pos: [0, 0.42, 0], exp: [0,-0.75,0], color: '#a8b3c2', metal: 0.8, rough: 0.32 }
-    ] : [
-      { id: 'g1', code: 'WP70-HS-01', name: 'Vỏ hộp giảm tốc (Gang FC200)', matName: 'Cast Iron FC200', geo: 'box', args: [1.5, 1.4, 1.3], pos: [0, 1.0, 0], exp: [0,0,0], color: '#3e5368', metal: 0.55, rough: 0.48 },
-      { id: 'g2', code: 'WP70-BS-02', name: 'Chân đế lắp đặt (SS400)', matName: 'Carbon Steel SS400', geo: 'box', args: [2.1, 0.24, 1.65], pos: [0, 0.16, 0], exp: [0,-0.9,0], color: '#2b323d', metal: 0.6, rough: 0.5 },
-      { id: 'g3', code: 'WP70-SH-03', name: 'Trục ra Ø28 (Thép C45)', matName: 'Hardened Steel C45', geo: 'cyl', args: [0.18, 0.18, 2.7, 28], pos: [0, 1.15, 0], rot: [Math.PI/2,0,0], exp: [0,0,1.4], color: '#d4dce6', metal: 0.9, rough: 0.18 },
-      { id: 'g4', code: 'WP70-FL-04', name: 'Mặt bích trước & phớt dầu', matName: 'Aluminum ADC12', geo: 'cyl', args: [0.56, 0.56, 0.16, 32], pos: [0, 1.15, 0.72], rot: [Math.PI/2,0,0], exp: [0,0,0.95], color: '#7e90a6', metal: 0.72, rough: 0.35 },
-      { id: 'g5', code: 'MTR-4IK-05', name: 'Động cơ kéo 4IK25GN (25W)', matName: 'Painted Aluminum', geo: 'cyl', args: [0.42, 0.42, 1.2, 28], pos: [1.35, 1.0, 0], rot: [0,0,Math.PI/2], exp: [1.3,0,0], color: '#1e3a5f', metal: 0.5, rough: 0.42 },
-      { id: 'g6', code: 'WP70-CP-06', name: 'Nắp che & nút thông hơi', matName: 'Brass / Steel', geo: 'cyl', args: [0.22, 0.22, 0.28, 20], pos: [0, 1.82, 0], exp: [0,1.1,0], color: '#c9a24b', metal: 0.8, rough: 0.32 }
-    ];
-    defs.forEach(d => { const m = mkPart(d); modelGroup.add(m); parts.push(m); });
-    $('ctxFolderCode').textContent = key === 'conveyor' ? 'DA-BT304' : 'DA-WP70';
-    applyVisuals(); rebuildMeasures(); renderTree(); renderProps(); renderMarkups(); renderViews();
+
+    if (file.customMesh) {
+      modelGroup.add(file.customMesh);
+      parts.push(file.customMesh);
+    } else {
+      const defs = file.sampleKey === 'conveyor' ? [
+        { id: 'c1', code: 'SUS-FL-01', name: 'Khung sườn trái Inox 304 (40x40x3)', matName: 'SUS304', geo: 'box', args: [4.2, 0.18, 0.08], pos: [0, 0.9, -0.52], exp: [0,0,-0.8], color: '#c2cbd6', metal: 0.82, rough: 0.28 },
+        { id: 'c2', code: 'SUS-FR-02', name: 'Khung sườn phải Inox 304 (40x40x3)', matName: 'SUS304', geo: 'box', args: [4.2, 0.18, 0.08], pos: [0, 0.9, 0.52], exp: [0,0,0.8], color: '#c2cbd6', metal: 0.82, rough: 0.28 },
+        { id: 'c3', code: 'BELT-PU-03', name: 'Dây belt PU thực phẩm', matName: 'Food-grade PU', geo: 'box', args: [4.0, 0.07, 0.92], pos: [0, 1.0, 0], exp: [0,0.9,0], color: '#0284c7', metal: 0.1, rough: 0.65 },
+        { id: 'c4', code: 'ROL-DR-04', name: 'Con lăn chủ động (Cao su)', matName: 'Rubber / SUS304', geo: 'cyl', args: [0.14, 0.14, 0.98, 28], pos: [-2.0, 0.96, 0], rot: [Math.PI/2,0,0], exp: [-1.1,0,0], color: '#2b303a', metal: 0.25, rough: 0.82 },
+        { id: 'c5', code: 'ROL-ID-05', name: 'Con lăn bị động (SUS304)', matName: 'SUS304 Machined', geo: 'cyl', args: [0.14, 0.14, 0.98, 28], pos: [2.0, 0.96, 0], rot: [Math.PI/2,0,0], exp: [1.1,0,0], color: '#d4dce6', metal: 0.88, rough: 0.22 },
+        { id: 'c6', code: 'LEG-30-06', name: 'Cụm chân hộp 30x30x3', matName: 'SUS304', geo: 'box', args: [3.2, 0.78, 0.98], pos: [0, 0.42, 0], exp: [0,-0.75,0], color: '#a8b3c2', metal: 0.8, rough: 0.32 }
+      ] : [
+        { id: 'g1', code: 'WP70-HS-01', name: 'Vỏ hộp giảm tốc (Gang FC200)', matName: 'Cast Iron FC200', geo: 'box', args: [1.5, 1.4, 1.3], pos: [0, 1.0, 0], exp: [0,0,0], color: '#475f78', metal: 0.55, rough: 0.45 },
+        { id: 'g2', code: 'WP70-BS-02', name: 'Chân đế lắp đặt (SS400)', matName: 'Carbon Steel SS400', geo: 'box', args: [2.1, 0.24, 1.65], pos: [0, 0.16, 0], exp: [0,-0.9,0], color: '#2f3746', metal: 0.6, rough: 0.48 },
+        { id: 'g3', code: 'WP70-SH-03', name: 'Trục ra Ø28 (Thép C45)', matName: 'Hardened Steel C45', geo: 'cyl', args: [0.18, 0.18, 2.7, 28], pos: [0, 1.15, 0], rot: [Math.PI/2,0,0], exp: [0,0,1.4], color: '#d4dce6', metal: 0.9, rough: 0.18 },
+        { id: 'g4', code: 'WP70-FL-04', name: 'Mặt bích trước & phớt dầu', matName: 'Aluminum ADC12', geo: 'cyl', args: [0.56, 0.56, 0.16, 32], pos: [0, 1.15, 0.72], rot: [Math.PI/2,0,0], exp: [0,0,0.95], color: '#8ea1b8', metal: 0.72, rough: 0.35 },
+        { id: 'g5', code: 'MTR-4IK-05', name: 'Động cơ kéo 4IK25GN (25W)', matName: 'Painted Aluminum', geo: 'cyl', args: [0.42, 0.42, 1.2, 28], pos: [1.35, 1.0, 0], rot: [0,0,Math.PI/2], exp: [1.3,0,0], color: '#1d4ed8', metal: 0.5, rough: 0.42 },
+        { id: 'g6', code: 'WP70-CP-06', name: 'Nắp che & nút thông hơi', matName: 'Brass / Steel', geo: 'cyl', args: [0.22, 0.22, 0.28, 20], pos: [0, 1.82, 0], exp: [0,1.1,0], color: '#d4a644', metal: 0.8, rough: 0.32 }
+      ];
+      defs.forEach(d => { const m = mkPart(d); modelGroup.add(m); parts.push(m); });
+    }
+    applyVisuals(); rebuildMeasures(); renderProjectTree(); renderPartsTree(); renderProps(); renderMsrList(); renderPinsViews();
   }
 
   function applyVisuals() {
-    gridHelper.visible = state.showGrid;
-    axesHelper.visible = state.showAxes;
-    dirLight.castShadow = state.showShadows;
-
+    gridHelper.visible = state.showGrid; axesHelper.visible = state.showAxes; dirLight.castShadow = state.showShadows;
     let planes = [];
     if (state.sectionEnabled) {
       if (state.sectionMode === 'box') {
         const s = Math.max(0.3, Math.abs(state.sectionPos) + 0.6);
-        boxPlanes[0].constant = s; boxPlanes[1].constant = s;
-        boxPlanes[2].constant = s + 0.6; boxPlanes[3].constant = s;
-        boxPlanes[4].constant = s; boxPlanes[5].constant = s;
+        boxPlanes.forEach((p, idx) => p.constant = idx === 2 ? s + 0.6 : s);
         planes = boxPlanes;
-        secPlaneVis.visible = false;
       } else {
         const sign = state.sectionFlip ? 1 : -1;
         clipPlane.normal.set(state.sectionMode === 'x' ? sign : 0, state.sectionMode === 'y' ? sign : 0, state.sectionMode === 'z' ? sign : 0);
         clipPlane.constant = state.sectionFlip ? -state.sectionPos : state.sectionPos;
         planes = [clipPlane];
-        secPlaneVis.visible = state.showSecPlane;
-        secPlaneVis.position.set(
-          state.sectionMode === 'x' ? state.sectionPos : 0,
-          state.sectionMode === 'y' ? state.sectionPos : 0.9,
-          state.sectionMode === 'z' ? state.sectionPos : 0
-        );
-        secPlaneVis.rotation.set(
-          state.sectionMode === 'y' ? Math.PI / 2 : 0,
-          state.sectionMode === 'x' ? Math.PI / 2 : 0,
-          0
-        );
       }
-    } else secPlaneVis.visible = false;
-
+    }
     const ef = state.explode / 100;
     parts.forEach(m => {
       const u = m.userData;
       m.position.copy(u.basePos).addScaledVector(u.exp, ef);
-      const hidden = state.hiddenIds.includes(u.id);
-      const isoOut = state.isolatedId && state.isolatedId !== u.id;
-      m.visible = !hidden;
-      const sel = state.selectedId === u.id;
-      const hov = state.hoveredId === u.id && !sel;
-      const ghost = state.renderMode === 'ghost' || isoOut;
-      m.material.color.set(sel ? '#0696d7' : hov ? '#4cc2f0' : u.baseColor);
-      m.material.emissive.set(sel ? '#034c6e' : hov ? '#022a3d' : '#000000');
+      m.visible = !state.hiddenIds.includes(u.id);
+      const sel = state.selectedPartId === u.id, hov = state.hoveredPartId === u.id && !sel;
+      const ghost = state.renderMode === 'ghost' || (state.isolatedId && state.isolatedId !== u.id);
+      m.material.color.set(sel ? '#0ea5e9' : hov ? '#38bdf8' : u.baseColor);
+      m.material.emissive.set(sel ? '#0369a1' : hov ? '#0c4a6e' : '#000000');
       m.material.wireframe = state.renderMode === 'wireframe';
-      m.material.transparent = !!ghost;
-      m.material.opacity = ghost ? 0.16 : 1;
-      m.material.clippingPlanes = planes;
-      m.material.needsUpdate = true;
+      m.material.transparent = !!ghost; m.material.opacity = ghost ? 0.18 : 1;
+      m.material.clippingPlanes = planes; m.material.needsUpdate = true;
     });
-    $('showAllBar').classList.toggle('hidden', state.hiddenIds.length === 0 && !state.isolatedId);
+    $('showAllWrap').classList.toggle('hidden', state.hiddenIds.length === 0 && !state.isolatedId);
   }
 
   // ---- MEASURE HELPERS ----
@@ -532,37 +685,33 @@
   const fmtArea = s => state.measureUnit === 'mm' ? `${(s*1e6).toFixed(0)} mm²` : state.measureUnit === 'cm' ? `${(s*1e4).toFixed(1)} cm²` : `${s.toFixed(4)} m²`;
   function rebuildMeasures() {
     while (measureGroup.children.length) measureGroup.remove(measureGroup.children[0]);
-    state.pendingPts.forEach(p => {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
-      s.position.copy(p); measureGroup.add(s);
-    });
-    if (state.pendingPts.length >= 2) measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(state.pendingPts), new THREE.LineBasicMaterial({ color: 0xfbbf24 })));
+    state.pendingPts.forEach(p => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), new THREE.MeshBasicMaterial({ color: 0xf59e0b })); s.position.copy(p); measureGroup.add(s); });
+    if (state.pendingPts.length >= 2) measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(state.pendingPts), new THREE.LineBasicMaterial({ color: 0xf59e0b })));
     state.measurements.forEach(m => {
-      if (m.type === 'distance') measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(m.pts), new THREE.LineBasicMaterial({ color: 0x38bdf8 })));
-      else if (m.type === 'angle') measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(m.pts), new THREE.LineBasicMaterial({ color: 0xc084fc })));
+      if (m.type === 'distance') measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(m.pts), new THREE.LineBasicMaterial({ color: 0x0ea5e9 })));
+      else if (m.type === 'angle') measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(m.pts), new THREE.LineBasicMaterial({ color: 0xa855f7 })));
       else if (m.type === 'area') {
-        measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([...m.pts, m.pts[0]]), new THREE.LineBasicMaterial({ color: 0x34d399 })));
+        measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([...m.pts, m.pts[0]]), new THREE.LineBasicMaterial({ color: 0x10b981 })));
         const verts = [];
         for (let i = 1; i < m.pts.length - 1; i++) verts.push(m.pts[0].x,m.pts[0].y,m.pts[0].z, m.pts[i].x,m.pts[i].y,m.pts[i].z, m.pts[i+1].x,m.pts[i+1].y,m.pts[i+1].z);
         const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-        measureGroup.add(new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: 0x0696d7, transparent: true, opacity: 0.22, side: THREE.DoubleSide })));
+        measureGroup.add(new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.24, side: THREE.DoubleSide })));
       } else if (m.type === 'circle') {
-        const n = m.normal.clone().normalize();
-        const ref = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0,1,0) : new THREE.Vector3(1,0,0);
+        const n = m.normal.clone().normalize(), ref = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0,1,0) : new THREE.Vector3(1,0,0);
         const u = new THREE.Vector3().crossVectors(n, ref).normalize(), v = new THREE.Vector3().crossVectors(n, u).normalize();
         const ring = [];
         for (let i = 0; i <= 48; i++) { const a = (i/48)*Math.PI*2; ring.push(m.center.clone().addScaledVector(u, Math.cos(a)*m.r).addScaledVector(v, Math.sin(a)*m.r)); }
-        measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring), new THREE.LineBasicMaterial({ color: 0xfbbf24 })));
+        measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring), new THREE.LineBasicMaterial({ color: 0xf59e0b })));
       }
     });
-    $('btnFinishArea').classList.toggle('hidden', !(state.measureMode === 'area' && state.pendingPts.length >= 3));
+    $('btnEndArea').classList.toggle('hidden', !(state.measureMode === 'area' && state.pendingPts.length >= 3));
   }
 
-  // ---- OVERLAYS ----
   function proj(v) {
     const p = v.clone().project(activeCam);
     if (p.z > 1) return null;
-    return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+    const w = $('stageWrap').clientWidth, h = $('stageWrap').clientHeight;
+    return { x: (p.x * 0.5 + 0.5) * w, y: (-p.y * 0.5 + 0.5) * h };
   }
   function updateOverlays() {
     let html = '';
@@ -571,19 +720,138 @@
       if (sp) html += `<button class="pin-dot" style="left:${sp.x}px;top:${sp.y}px" onclick="window.__flyPin('${pin.id}')" title="${esc(pin.title)}">${idx+1}</button>`;
     });
     state.measurements.forEach(m => {
-      let anchor, txt = '', bd = '#0696d7', cl = '#7dd3fc';
+      let anchor, txt = '';
       if (m.type === 'distance') { anchor = m.pts[0].clone().add(m.pts[1]).multiplyScalar(0.5); txt = fmtLen(m.dist); }
-      else if (m.type === 'angle') { anchor = m.pts[1].clone().add(new THREE.Vector3(0,0.16,0)); txt = `∠ ${m.deg.toFixed(1)}°`; bd = '#c084fc'; cl = '#e9d5ff'; }
-      else if (m.type === 'area') { anchor = m.pts.reduce((a,p)=>a.add(p),new THREE.Vector3()).divideScalar(m.pts.length); txt = `S = ${fmtArea(m.area)}`; bd = '#34d399'; cl = '#6ee7b7'; }
-      else if (m.type === 'circle') { anchor = m.center.clone().add(new THREE.Vector3(0,0.18,0)); txt = `Ø${fmtLen(m.d)} R${fmtLen(m.r)}`; bd = '#fbbf24'; cl = '#fde68a'; }
+      else if (m.type === 'angle') { anchor = m.pts[1].clone().add(new THREE.Vector3(0,0.16,0)); txt = `∠ ${m.deg.toFixed(1)}°`; }
+      else if (m.type === 'area') { anchor = m.pts.reduce((a,p)=>a.add(p),new THREE.Vector3()).divideScalar(m.pts.length); txt = `S=${fmtArea(m.area)}`; }
+      else if (m.type === 'circle') { anchor = m.center.clone().add(new THREE.Vector3(0,0.18,0)); txt = `Ø${fmtLen(m.d)} R${fmtLen(m.r)}`; }
       const sp = proj(anchor);
-      if (sp) html += `<div class="msr-tag" style="left:${sp.x}px;top:${sp.y}px;border:1px solid ${bd};color:${cl}">${txt}</div>`;
+      if (sp) html += `<div class="msr-tag" style="left:${sp.x}px;top:${sp.y}px">${txt}</div>`;
     });
     $('overlayLayer').innerHTML = html;
   }
   window.__flyPin = id => { const p = state.pins.find(x => x.id === id); if (p) flyTo(p.cam, p.tgt); };
 
-  // ---- INTERACTIONS ----
+  // ---- RENDER PROJECT -> FILE TREE ----
+  function renderProjectTree() {
+    const q = $('projSearch').value.trim().toLowerCase();
+    const visibleFolders = state.role === 'admin' ? state.folders : state.folders.filter(f => f.isPublic);
+    $('adminTreeActions').classList.toggle('hidden', state.role !== 'admin');
+
+    const badgeCls = k => k === '3D'
+      ? 'bg-sky-500/15 text-sky-500 border-sky-500/40'
+      : k === 'ASM' ? 'bg-indigo-500/15 text-indigo-400 border-indigo-500/40'
+      : k === 'PART' ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/40'
+      : 'bg-amber-500/15 text-amber-500 border-amber-500/40';
+
+    $('projectTreeList').innerHTML = visibleFolders.map(fld => {
+      const files = fld.files.filter(f => !q || f.name.toLowerCase().includes(q) || fld.name.toLowerCase().includes(q));
+      if (q && !files.length && !fld.name.toLowerCase().includes(q)) return '';
+      const open = !!state.expandedFolders[fld.id];
+      return `<div class="card rounded-xl overflow-hidden">
+        <div onclick="window.__togFld('${fld.id}')" class="px-2.5 py-2 flex items-center gap-2 cursor-pointer btn-ghost">
+          <span class="text-xs font-bold muted w-3">${open ? '▾' : '▸'}</span>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-mono font-bold text-sky-500">${esc(fld.code)}</span>
+              <span class="text-[9px] px-1.5 py-0.2 rounded font-bold ${fld.isPublic ? 'bg-emerald-500/15 text-emerald-500' : 'bg-slate-500/20 muted'}">${fld.isPublic ? 'Public' : 'Nội bộ'}</span>
+            </div>
+            <div class="text-xs font-semibold truncate">${esc(fld.name)}</div>
+          </div>
+          ${state.role === 'admin' ? `<button onclick="event.stopPropagation();window.__togPub('${fld.id}')" title="Đổi Public/Nội bộ" class="text-[10px] px-1.5 py-0.5 rounded card btn-ghost">⇄</button>` : ''}
+        </div>
+        ${open ? `<div class="px-2 pb-2 pt-1 space-y-1 border-t border-[var(--border)]">
+          ${files.map(fl => {
+            const active = fl.id === state.activeFileId;
+            return `<div onclick="window.__clickFile('${fld.id}','${fl.id}')" class="flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer transition ${active ? 'bg-sky-500/20 border border-sky-500/50' : 'btn-ghost border border-transparent'}">
+              <span class="px-1.5 py-0.5 rounded border text-[9px] font-bold shrink-0 ${badgeCls(fl.kind)}">${fl.kind}</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-medium truncate">${esc(fl.name)}</div>
+                <div class="text-[10px] muted truncate">${esc(fl.note || '')}</div>
+              </div>
+              ${fl.kind === '3D' ? '<span class="text-[10px] font-bold text-sky-500 shrink-0">Mở</span>' : ''}
+            </div>`;
+          }).join('')}
+        </div>` : ''}
+      </div>`;
+    }).join('');
+  }
+  window.__togFld = id => { state.expandedFolders[id] = !state.expandedFolders[id]; renderProjectTree(); };
+  window.__togPub = id => {
+    const f = state.folders.find(x => x.id === id); if (!f) return;
+    f.isPublic = !f.isPublic; renderProjectTree(); toast(`${f.code}: ${f.isPublic ? 'Đã mở Public cho Khách' : 'Đã chuyển Nội bộ'}`);
+  };
+  window.__clickFile = (fldId, fileId) => {
+    const fld = state.folders.find(x => x.id === fldId);
+    const fl = fld?.files.find(x => x.id === fileId);
+    if (!fl) return;
+    if (fl.kind === '3D') {
+      load3DFile(fld, fl);
+      toast(`Đang mở 3D: ${fl.name}`);
+    } else {
+      toast(`${fl.name} (${fl.kind}) — Tệp CAD gốc / Bản vẽ liên kết trong ${fld.code}`, '#f59e0b');
+    }
+  };
+
+  function renderPartsTree() {
+    const q = $('partSearch').value.trim().toLowerCase();
+    $('partsTreeList').innerHTML = parts.filter(m => m.userData.name.toLowerCase().includes(q)).map(m => {
+      const u = m.userData, hid = state.hiddenIds.includes(u.id), sel = state.selectedPartId === u.id, iso = state.isolatedId === u.id;
+      return `<div onclick="window.__selP('${u.id}')" class="flex items-center gap-1 px-2.5 py-2 rounded-xl cursor-pointer transition ${sel ? 'bg-sky-500/20 border border-sky-500/50' : 'card btn-ghost'}">
+        <span class="flex-1 text-xs font-medium truncate">${esc(u.name)}</span>
+        <button onclick="event.stopPropagation();window.__focP('${u.id}')" title="Phóng tới" class="px-1.5 py-0.5 rounded btn-ghost text-xs muted">◎</button>
+        <button onclick="event.stopPropagation();window.__isoP('${u.id}')" title="Cô lập" class="px-1.5 py-0.5 rounded btn-ghost text-xs ${iso ? 'text-sky-500 font-bold' : 'muted'}">◈</button>
+        <button onclick="event.stopPropagation();window.__eyeP('${u.id}')" title="Ẩn/Hiện" class="px-1.5 py-0.5 rounded btn-ghost text-xs muted">${hid ? '🚫' : '👁'}</button>
+      </div>`;
+    }).join('');
+  }
+  window.__selP = id => { state.selectedPartId = id; applyVisuals(); renderPartsTree(); renderProps(); };
+  window.__eyeP = id => { state.hiddenIds = state.hiddenIds.includes(id) ? state.hiddenIds.filter(x => x !== id) : [...state.hiddenIds, id]; applyVisuals(); renderPartsTree(); };
+  window.__isoP = id => { state.isolatedId = state.isolatedId === id ? null : id; applyVisuals(); renderPartsTree(); };
+  window.__focP = id => { const m = parts.find(x => x.userData.id === id); if (m) flyTo([m.position.x + 2.5, m.position.y + 1.8, m.position.z + 3.0], [m.position.x, m.position.y, m.position.z]); };
+
+  function renderProps() {
+    const m = parts.find(x => x.userData.id === state.selectedPartId);
+    if (!m) { $('rpane-props').innerHTML = '<div class="text-center py-8 muted">Click chọn một chi tiết trên mô hình 3D để xem kích thước, vật liệu và thông số lưới.</div>'; return; }
+    m.geometry.computeBoundingBox();
+    const s = new THREE.Vector3(); m.geometry.boundingBox.getSize(s);
+    const tris = m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3;
+    $('rpane-props').innerHTML = `
+      <div class="card rounded-xl p-3 border-sky-500/40">
+        <div class="text-[10px] font-bold uppercase text-sky-500">${esc(m.userData.code)}</div>
+        <div class="text-sm font-bold mt-0.5">${esc(m.userData.name)}</div>
+      </div>
+      <div class="card rounded-xl divide-y divide-[var(--border)]">
+        <div class="px-3 py-2 flex justify-between"><span class="muted">Vật liệu</span><span class="font-semibold">${esc(m.userData.matName)}</span></div>
+        <div class="px-3 py-2 flex justify-between"><span class="muted">Kích thước (D×R×C)</span><span class="font-mono font-semibold">${(s.x*1000).toFixed(0)}×${(s.z*1000).toFixed(0)}×${(s.y*1000).toFixed(0)} mm</span></div>
+        <div class="px-3 py-2 flex justify-between"><span class="muted">Số tam giác</span><span class="font-mono font-semibold">${Math.round(tris)}</span></div>
+      </div>`;
+  }
+
+  function renderMsrList() {
+    $('msrCnt').textContent = state.measurements.length;
+    $('msrList').innerHTML = state.measurements.map((m, idx) => {
+      const txt = m.type === 'distance' ? fmtLen(m.dist) : m.type === 'area' ? `S=${fmtArea(m.area)}` : m.type === 'circle' ? `Ø${fmtLen(m.d)} R${fmtLen(m.r)}` : `∠ ${m.deg.toFixed(1)}°`;
+      return `<div class="card rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+        <div><div class="font-semibold">#${idx+1} ${m.type.toUpperCase()}</div><div class="font-mono text-sky-500">${txt}</div></div>
+        <button onclick="window.__delM(${idx})" class="text-rose-500 px-1.5 font-bold">✕</button>
+      </div>`;
+    }).join('') || '<div class="text-center py-6 muted text-xs">Chọn nút <b>Đo đạc</b> ở thanh dưới để đo trực tiếp trên 3D.</div>';
+  }
+  window.__delM = idx => { state.measurements.splice(idx, 1); rebuildMeasures(); renderMsrList(); };
+
+  function renderPinsViews() {
+    $('saveViewBar').classList.toggle('hidden', state.role !== 'admin');
+    $('pinsViewsList').innerHTML = `
+      <div class="text-[10px] font-bold uppercase muted px-1">Góc nhìn đã lưu</div>
+      ${state.savedViews.map(v => `<button onclick="window.__flyV(${JSON.stringify(v.pos)},${JSON.stringify(v.tgt)})" class="w-full text-left card btn-ghost rounded-xl px-3 py-2 text-xs font-semibold">${esc(v.name)}</button>`).join('')}
+      <div class="text-[10px] font-bold uppercase muted px-1 pt-2">Ghi chú 3D</div>
+      ${state.pins.map((p, i) => `<div class="card rounded-xl p-2.5 space-y-0.5"><button onclick="window.__flyPin('${p.id}')" class="text-xs font-bold text-sky-500 hover:underline">#${i+1} ${esc(p.title)}</button><div class="text-[11px] muted">${esc(p.note)}</div></div>`).join('')}
+    `;
+  }
+  window.__flyV = (pos, tgt) => flyTo(pos, tgt);
+
+  // ---- CANVAS POINTER ----
   const raycaster = new THREE.Raycaster();
   let drag = null, downPt = null;
   canvas.addEventListener('pointerdown', e => {
@@ -598,41 +866,36 @@
         camCtrl.theta -= dx * 0.007;
         camCtrl.phi = Math.max(0.12, Math.min(Math.PI - 0.12, camCtrl.phi - dy * 0.007));
       } else {
-        const right = new THREE.Vector3().subVectors(activeCam.position, camCtrl.tgt).cross(activeCam.up).normalize();
-        camCtrl.tgt.addScaledVector(right, dx * 0.008);
-        camCtrl.tgt.y += dy * 0.008;
+        const r = new THREE.Vector3().subVectors(activeCam.position, camCtrl.tgt).cross(activeCam.up).normalize();
+        camCtrl.tgt.addScaledVector(r, dx * 0.008); camCtrl.tgt.y += dy * 0.008;
       }
-      updateCam();
-      return;
+      updateCam(); return;
     }
-    // Hover highlight + tooltip
-    const mouse = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    if ($('workspacePage').classList.contains('hidden')) return;
+    const rect = canvas.getBoundingClientRect();
+    const mouse = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(mouse, activeCam);
     const hits = raycaster.intersectObjects(parts.filter(m => m.visible), false);
     if (hits.length) {
       const u = hits[0].object.userData;
-      if (state.hoveredId !== u.id) { state.hoveredId = u.id; applyVisuals(); }
-      if (state.showTooltip) {
-        $('hoverTooltip').textContent = `${u.code} — ${u.name}`;
-        $('hoverTooltip').style.left = (e.clientX + 14) + 'px';
-        $('hoverTooltip').style.top = (e.clientY + 14) + 'px';
-        $('hoverTooltip').classList.remove('hidden');
-      }
-      canvas.style.cursor = 'pointer';
+      if (state.hoveredPartId !== u.id) { state.hoveredPartId = u.id; applyVisuals(); }
+      $('hoverTip').textContent = `${u.code} — ${u.name}`;
+      $('hoverTip').style.left = (e.clientX + 14) + 'px'; $('hoverTip').style.top = (e.clientY + 14) + 'px';
+      $('hoverTip').classList.remove('hidden');
     } else {
-      if (state.hoveredId) { state.hoveredId = null; applyVisuals(); }
-      $('hoverTooltip').classList.add('hidden');
-      canvas.style.cursor = state.tool === 'pan' ? 'grab' : 'default';
+      if (state.hoveredPartId) { state.hoveredPartId = null; applyVisuals(); }
+      $('hoverTip').classList.add('hidden');
     }
   });
   window.addEventListener('pointerup', e => {
     const moved = downPt ? Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) : 99;
     drag = null;
     if (moved >= 5 || e.target !== canvas) return;
-    const mouse = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    const rect = canvas.getBoundingClientRect();
+    const mouse = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(mouse, activeCam);
     const hits = raycaster.intersectObjects(parts.filter(m => m.visible), false);
-    if (!hits.length) { state.selectedId = null; applyVisuals(); renderTree(); renderProps(); return; }
+    if (!hits.length) { state.selectedPartId = null; applyVisuals(); renderPartsTree(); renderProps(); return; }
     let pt = hits[0].point.clone();
     if (state.tool === 'measure') {
       if (state.snap) { const st = 0.025; pt.set(Math.round(pt.x/st)*st, Math.round(pt.y/st)*st, Math.round(pt.z/st)*st); }
@@ -640,220 +903,246 @@
       if (state.measureMode === 'distance' && state.pendingPts.length === 2) {
         const d = state.pendingPts[0].distanceTo(state.pendingPts[1]);
         state.measurements.push({ type: 'distance', pts: [...state.pendingPts], dist: d });
-        state.pendingPts = []; toast(`Distance: ${fmtLen(d)}`);
+        state.pendingPts = []; toast(`Khoảng cách: ${fmtLen(d)}`);
       } else if (state.measureMode === 'angle' && state.pendingPts.length === 3) {
         const [s, v, en] = state.pendingPts;
         const deg = Math.acos(Math.max(-1, Math.min(1, s.clone().sub(v).normalize().dot(en.clone().sub(v).normalize())))) * 180 / Math.PI;
         state.measurements.push({ type: 'angle', pts: [...state.pendingPts], deg });
-        state.pendingPts = []; toast(`Angle: ${deg.toFixed(1)}°`);
+        state.pendingPts = []; toast(`Góc: ${deg.toFixed(1)}°`);
       } else if (state.measureMode === 'circle' && state.pendingPts.length === 3) {
-        const [a, b, c] = state.pendingPts;
-        const ab = b.clone().sub(a), ac = c.clone().sub(a), cr = new THREE.Vector3().crossVectors(ab, ac);
-        const den = 2 * cr.lengthSq();
+        const [a, b, c] = state.pendingPts, ab = b.clone().sub(a), ac = c.clone().sub(a), cr = new THREE.Vector3().crossVectors(ab, ac), den = 2 * cr.lengthSq();
         if (den > 1e-7) {
           const center = a.clone().add(new THREE.Vector3().crossVectors(cr, ab).multiplyScalar(ac.lengthSq()).add(new THREE.Vector3().crossVectors(ac, cr).multiplyScalar(ab.lengthSq())).divideScalar(den));
           const r = center.distanceTo(a);
           state.measurements.push({ type: 'circle', center, normal: cr.normalize(), r, d: r * 2 });
-          toast(`Circle: Ø${fmtLen(r * 2)}`);
+          toast(`Đường tròn: Ø${fmtLen(r * 2)}`);
         } else toast('3 điểm thẳng hàng!', '#f43f5e');
         state.pendingPts = [];
       }
-      rebuildMeasures(); return;
+      rebuildMeasures(); renderMsrList(); return;
     }
-    if (state.tool === 'pin') {
-      if (state.role === 'guest') { toast('Chế độ Guest không thể thêm ghi chú.', '#f59e0b'); return; }
-      state.pins.push({ id: 'p' + Date.now(), title: `Markup #${state.pins.length + 1}`, note: `Gắn tại (${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}, ${pt.z.toFixed(2)})`, pos: [pt.x, pt.y, pt.z], cam: [activeCam.position.x, activeCam.position.y, activeCam.position.z], tgt: [camCtrl.tgt.x, camCtrl.tgt.y, camCtrl.tgt.z], author: state.role.toUpperCase() });
-      renderMarkups(); toast('Đã gắn ghi chú 3D!'); return;
+    if (state.tool === 'pin' && state.role === 'admin') {
+      state.pins.push({ id: 'p' + Date.now(), title: `Ghi chú #${state.pins.length + 1}`, note: `Gắn tại (${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}, ${pt.z.toFixed(2)})`, pos: [pt.x, pt.y, pt.z], cam: [activeCam.position.x, activeCam.position.y, activeCam.position.z], tgt: [camCtrl.tgt.x, camCtrl.tgt.y, camCtrl.tgt.z] });
+      renderPinsViews(); toast('Đã ghim ghi chú 3D!'); return;
     }
-    state.selectedId = hits[0].object.userData.id;
-    applyVisuals(); renderTree(); renderProps();
+    state.selectedPartId = hits[0].object.userData.id;
+    applyVisuals(); renderPartsTree(); renderProps();
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('wheel', e => { e.preventDefault(); camCtrl.radius = Math.max(1.8, Math.min(22, camCtrl.radius + e.deltaY * 0.005)); updateCam(); }, { passive: false });
 
-  // ---- RENDER PANELS ----
-  function renderTree() {
-    const q = $('treeSearch').value.trim().toLowerCase();
-    $('treeList').innerHTML = parts.filter(m => m.userData.name.toLowerCase().includes(q) || m.userData.matName.toLowerCase().includes(q)).map(m => {
-      const u = m.userData, hid = state.hiddenIds.includes(u.id), sel = state.selectedId === u.id, iso = state.isolatedId === u.id;
-      return `<div onclick="window.__sel('${u.id}')" class="group flex items-center gap-1 px-2 py-1.5 rounded-lg cursor-pointer transition ${sel ? 'bg-[#0696d7]/25 text-white border border-[#0696d7]/50' : 'hover:bg-white/5 text-[#d8dee9] border border-transparent'}">
-        <span class="flex-1 truncate" title="${esc(u.name)}">${esc(u.name)}</span>
-        <div class="flex items-center gap-0.5 opacity-70 group-hover:opacity-100 shrink-0">
-          <button onclick="event.stopPropagation();window.__focus('${u.id}')" title="Zoom to" class="p-1 rounded hover:bg-white/15 text-[#94a3b8] hover:text-white">◎</button>
-          <button onclick="event.stopPropagation();window.__iso('${u.id}')" title="Isolate" class="p-1 rounded hover:bg-white/15 ${iso ? 'text-[#38bdf8]' : 'text-[#94a3b8]'}">◈</button>
-          <button onclick="event.stopPropagation();window.__eye('${u.id}')" title="Ẩn/Hiện" class="p-1 rounded hover:bg-white/15 text-[#94a3b8] hover:text-white">${hid ? '✕' : '◉'}</button>
-        </div>
-      </div>`;
-    }).join('');
+  // ---- AUTH & ENTER ----
+  function enterApp(role, label) {
+    state.role = role; state.userLabel = label;
+    $('loginPage').classList.add('hidden');
+    $('workspacePage').classList.remove('hidden');
+    const isAdmin = role === 'admin', isGuest = role === 'guest';
+    $('hdrRoleBadge').textContent = isAdmin ? 'ADMIN' : isGuest ? 'GUEST' : 'VIEWER';
+    $('btnUploadSTL').classList.toggle('hidden', !isAdmin);
+    $('btnLiveSync').classList.toggle('hidden', !isAdmin);
+    $('toolPin').classList.toggle('hidden', !isAdmin);
+    $('signOutText').textContent = isGuest ? 'Đăng nhập' : 'Đăng xuất';
+    resize();
+    const firstFld = (isAdmin ? state.folders : state.folders.filter(f => f.isPublic))[0];
+    const first3D = firstFld?.files.find(f => f.kind === '3D') || firstFld?.files[0];
+    if (firstFld && first3D) load3DFile(firstFld, first3D);
+    toast(isGuest ? 'Đang xem chế độ Khách (Dự án Public)' : `Xin chào ${label}`);
   }
-  window.__sel = id => { state.selectedId = id; applyVisuals(); renderTree(); renderProps(); };
-  window.__eye = id => { state.hiddenIds = state.hiddenIds.includes(id) ? state.hiddenIds.filter(x => x !== id) : [...state.hiddenIds, id]; applyVisuals(); renderTree(); };
-  window.__iso = id => { state.isolatedId = state.isolatedId === id ? null : id; applyVisuals(); renderTree(); };
-  window.__focus = id => {
-    const m = parts.find(x => x.userData.id === id); if (!m) return;
-    const p = m.position; flyTo([p.x + 2.6, p.y + 1.8, p.z + 3.2], [p.x, p.y, p.z]);
+
+  $('tabAdmin').onclick = () => {
+    $('tabAdmin').className = 'py-2 rounded-lg text-xs font-bold bg-[#0284c7] text-white flex items-center justify-center gap-1.5';
+    $('tabViewer').className = 'py-2 rounded-lg text-xs font-bold muted hover:text-sky-500 flex items-center justify-center gap-1.5';
+    $('formAdmin').classList.remove('hidden'); $('formViewer').classList.add('hidden');
+  };
+  $('tabViewer').onclick = () => {
+    $('tabViewer').className = 'py-2 rounded-lg text-xs font-bold bg-[#0284c7] text-white flex items-center justify-center gap-1.5';
+    $('tabAdmin').className = 'py-2 rounded-lg text-xs font-bold muted hover:text-sky-500 flex items-center justify-center gap-1.5';
+    $('formViewer').classList.remove('hidden'); $('formAdmin').classList.add('hidden');
+  };
+  $('btnDoAdmin').onclick = () => {
+    if ($('inpAdminEmail').value.trim().toLowerCase() === 'admin@thf3d.vn' && $('inpAdminPass').value === 'admin123') enterApp('admin', 'Admin');
+    else toast('Sai email hoặc mật khẩu Admin!', '#f43f5e');
+  };
+  $('btnDoViewer').onclick = () => enterApp('viewer', 'Người xem');
+  $('btnDoShare').onclick = () => enterApp('viewer', `Mã ${$('inpShareCode').value.trim().toUpperCase() || 'THF-WP70'}`);
+  $('btnDoGuest').onclick = () => enterApp('guest', 'Khách');
+  $('btnSignOut').onclick = () => { $('workspacePage').classList.add('hidden'); $('loginPage').classList.remove('hidden'); };
+
+  $('btnThemeLogin').onclick = $('btnThemeWork').onclick = () => { isLight = !isLight; applyTheme(); };
+  $('btnTogLeft').onclick = () => $('leftPanel').classList.toggle('hidden');
+  $('btnTogRight').onclick = () => $('rightPanel').classList.toggle('hidden');
+
+  document.querySelectorAll('.ltab-btn').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.ltab-btn').forEach(x => x.className = 'ltab-btn py-2 rounded-xl text-xs font-bold muted hover:text-sky-500 flex items-center justify-center gap-1.5');
+    b.className = 'ltab-btn py-2 rounded-xl text-xs font-bold bg-[#0284c7] text-white flex items-center justify-center gap-1.5';
+    document.querySelectorAll('.ltab-pane').forEach(p => p.classList.add('hidden'));
+    $('pane-' + b.dataset.ltab).classList.remove('hidden');
+  });
+  document.querySelectorAll('.rtab-btn').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.rtab-btn').forEach(x => x.className = 'rtab-btn py-1.5 rounded-lg text-[11px] font-bold muted hover:text-sky-500');
+    b.className = 'rtab-btn py-1.5 rounded-lg text-[11px] font-bold bg-[#0284c7] text-white';
+    document.querySelectorAll('.rtab-pane').forEach(p => p.classList.add('hidden'));
+    $('rpane-' + b.dataset.rtab).classList.remove('hidden');
+  });
+
+  $('projSearch').oninput = renderProjectTree;
+  $('partSearch').oninput = renderPartsTree;
+  $('btnShowAllParts').onclick = () => { state.hiddenIds = []; state.isolatedId = null; applyVisuals(); renderPartsTree(); };
+
+  // CRUD Modal: New Folder & Add CAD File
+  $('btnNewFolder').onclick = () => {
+    $('crudTitle').textContent = 'Tạo thư mục dự án mới';
+    $('crudBody').innerHTML = `
+      <input id="mFCode" placeholder="Mã dự án (VD: DA-MAY01)" class="w-full px-3 py-2 rounded-xl card uppercase" />
+      <input id="mFName" placeholder="Tên thư mục dự án" class="w-full px-3 py-2 rounded-xl card" />
+      <label class="flex items-center gap-2"><input id="mFPub" type="checkbox" checked /> Cho phép Khách (Guest) xem công khai</label>
+      <button id="mFSave" class="w-full py-2 rounded-xl bg-[#0284c7] text-white font-semibold">Tạo thư mục</button>`;
+    $('crudModal').classList.remove('hidden');
+    $('mFSave').onclick = () => {
+      const name = $('mFName').value.trim(); if (!name) return;
+      const id = 'fld-' + Date.now();
+      state.folders.unshift({ id, code: $('mFCode').value.trim().toUpperCase() || 'DA-NEW', name, isPublic: $('mFPub').checked, files: [] });
+      state.expandedFolders[id] = true;
+      $('crudModal').classList.add('hidden'); renderProjectTree(); toast('Đã tạo thư mục dự án!');
+    };
+  };
+  $('btnNewFile').onclick = () => {
+    $('crudTitle').textContent = 'Thêm file CAD vào thư mục dự án';
+    $('crudBody').innerHTML = `
+      <select id="mCFld" class="w-full px-3 py-2 rounded-xl card">${state.folders.map(f => `<option value="${f.id}">${esc(f.code)} — ${esc(f.name)}</option>`).join('')}</select>
+      <input id="mCName" placeholder="Tên file (VD: Truc_C45.ipt, BanVe.idw)" class="w-full px-3 py-2 rounded-xl card" />
+      <select id="mCKind" class="w-full px-3 py-2 rounded-xl card"><option value="ASM">Assembly (.iam)</option><option value="PART">Part (.ipt)</option><option value="DWG">Drawing (.idw/.dwg/.pdf)</option><option value="3D">3D Web (.glb/.stl)</option></select>
+      <input id="mCNote" placeholder="Ghi chú kỹ thuật..." class="w-full px-3 py-2 rounded-xl card" />
+      <button id="mCSave" class="w-full py-2 rounded-xl bg-[#0284c7] text-white font-semibold">Thêm vào cây thư mục</button>`;
+    $('crudModal').classList.remove('hidden');
+    $('mCSave').onclick = () => {
+      const fn = $('mCName').value.trim(); if (!fn) return;
+      const fld = state.folders.find(x => x.id === $('mCFld').value);
+      if (fld) {
+        fld.files.push({ id: 'f-' + Date.now(), name: fn, kind: $('mCKind').value, sampleKey: 'wp70', note: $('mCNote').value.trim() });
+        state.expandedFolders[fld.id] = true;
+      }
+      $('crudModal').classList.add('hidden'); renderProjectTree(); toast('Đã thêm file vào dự án!');
+    };
+  };
+  $('btnCloseCrud').onclick = () => $('crudModal').classList.add('hidden');
+
+  // Upload STL directly into active folder
+  $('inpUploadSTL').onchange = e => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const dv = new DataView(ev.target.result), tris = dv.getUint32(80, true), verts = [];
+      for (let i = 0; i < tris; i++) { const o = 84 + i * 50 + 12; for (let j = 0; j < 9; j++) verts.push(dv.getFloat32(o + j * 4, true)); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3)); geo.computeVertexNormals(); geo.center();
+      const box = new THREE.Box3().setFromBufferAttribute(geo.attributes.position), sz = new THREE.Vector3(); box.getSize(sz);
+      const sc = 2.6 / Math.max(sz.x, sz.y, sz.z, 0.001); geo.scale(sc, sc, sc);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.65, roughness: 0.35, side: THREE.DoubleSide }));
+      mesh.position.y = 1.0; mesh.userData = { id: 'stl-' + Date.now(), code: 'STL-IMP', name: f.name, matName: 'Imported STL', baseColor: '#94a3b8', basePos: mesh.position.clone(), exp: new THREE.Vector3() };
+      const fld = state.folders.find(x => x.id === state.activeFolderId) || state.folders[0];
+      const newFile = { id: 'f-' + Date.now(), name: f.name, kind: '3D', customMesh: mesh, note: 'Tải lên từ máy tính' };
+      fld.files.unshift(newFile); state.expandedFolders[fld.id] = true;
+      load3DFile(fld, newFile); toast(`Đã nạp ${f.name} vào ${fld.code}!`);
+    };
+    reader.readAsArrayBuffer(f);
   };
 
-  function renderProps() {
-    const m = parts.find(x => x.userData.id === state.selectedId);
-    if (!m) {
-      $('propsBody').innerHTML = `<div class="text-center py-8 text-[#94a3b8]">Hover hoặc click chọn chi tiết 3D để xem thuộc tính kỹ thuật.</div>`;
-      return;
-    }
-    m.geometry.computeBoundingBox();
-    const s = new THREE.Vector3(); m.geometry.boundingBox.getSize(s);
-    const tris = m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3;
-    const q = $('propSearch').value.trim().toLowerCase();
-    const groups = [
-      { title: 'Identity / Name', rows: [['Part Name', m.userData.name], ['Part Code', m.userData.code]] },
-      { title: 'Dimensions / Bounding Box', rows: [['Length × Width × Height', `${(s.x*1000).toFixed(0)} × ${(s.z*1000).toFixed(0)} × ${(s.y*1000).toFixed(0)} mm`]] },
-      { title: 'Material & Appearance', rows: [['Material', m.userData.matName], ['Base Color', m.userData.baseColor]] },
-      { title: 'Mesh & CAD Metadata', rows: [['Triangles', String(Math.round(tris))], ['Vertices', String(m.geometry.attributes.position.count)]] }
-    ];
-    $('propsBody').innerHTML = groups.map(g => {
-      const rows = g.rows.filter(r => !q || r[0].toLowerCase().includes(q) || r[1].toLowerCase().includes(q));
-      if (!rows.length) return '';
-      return `<div class="rounded-lg bg-[#111419] border border-white/10 overflow-hidden">
-        <div class="px-2.5 py-1.5 bg-white/5 text-[10px] font-bold uppercase tracking-wider text-[#38bdf8]">${g.title}</div>
-        <div class="divide-y divide-white/5">${rows.map(r => `<div class="px-2.5 py-1.5 flex justify-between gap-2"><span class="text-[#94a3b8]">${r[0]}</span><span class="text-white text-right font-medium">${esc(r[1])}</span></div>`).join('')}</div>
-      </div>`;
-    }).join('');
-  }
-
-  function renderMarkups() {
-    $('markupsList').innerHTML = state.pins.map((p, i) => `<div class="p-2.5 rounded-lg bg-[#111419] border border-white/10 space-y-1">
-      <button onclick="window.__flyPin('${p.id}')" class="text-left text-xs font-semibold text-[#38bdf8] hover:underline">#${i+1} ${esc(p.title)}</button>
-      <div class="text-[11px] text-[#cbd5e1]">${esc(p.note)}</div>
-      <div class="text-[9px] text-[#64748b]">Bởi ${esc(p.author)}</div>
-    </div>`).join('');
-  }
-  function renderViews() {
-    $('viewsList').innerHTML = state.savedViews.map(v => `<button onclick="window.__flyV(${JSON.stringify(v.pos)},${JSON.stringify(v.tgt)})" class="w-full text-left p-2 rounded-lg bg-[#111419] hover:bg-white/10 border border-white/10 text-xs text-white font-medium">${esc(v.name)}</button>`).join('');
-  }
-  window.__flyV = (pos, tgt) => flyTo(pos, tgt);
-
-  // ---- TOOLBAR & CONTROLS ----
+  // Toolbar bindings
   function setTool(t) {
     state.tool = t;
-    document.querySelectorAll('.tbtn').forEach(b => b.className = 'tbtn p-2 rounded-lg text-[#cbd5e1] hover:bg-white/10');
+    document.querySelectorAll('.tbtn').forEach(b => b.className = 'tbtn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold btn-ghost whitespace-nowrap');
     const act = document.querySelector(`.tbtn[data-tool="${t}"]`);
-    if (act) act.className = 'tbtn p-2 rounded-lg bg-[#0696d7] text-white';
-    $('subSection').classList.toggle('hidden', t !== 'section');
+    if (act) act.className = 'tbtn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#0284c7] text-white whitespace-nowrap';
     $('subMeasure').classList.toggle('hidden', t !== 'measure');
+    $('subSection').classList.toggle('hidden', t !== 'section');
     $('subExplode').classList.toggle('hidden', t !== 'explode');
     if (t === 'section') { state.sectionEnabled = true; applyVisuals(); }
   }
   document.querySelectorAll('.tbtn').forEach(b => b.onclick = () => setTool(b.dataset.tool));
-  $('btnAddPinMode').onclick = () => setTool('pin');
-  $('btnFit').onclick = () => flyTo([4.8, 3.3, 5.2], [0, 0.9, 0]);
-  $('btnTogTree').onclick = () => $('panelTree').classList.toggle('hidden');
-  $('btnCloseTree').onclick = () => $('panelTree').classList.add('hidden');
-  $('btnTogProps').onclick = () => $('panelProps').classList.toggle('hidden');
-  $('btnCloseProps').onclick = () => $('panelProps').classList.add('hidden');
-  $('btnTogSettings').onclick = () => $('subSettings').classList.toggle('hidden');
-  $('btnFullscreen').onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); };
+  $('btnSettings').onclick = () => $('subSettings').classList.toggle('hidden');
+  $('btnFit').onclick = $('btnHome').onclick = () => flyTo([4.8, 3.3, 5.2], [0, 0.9, 0]);
+  $('btnFull').onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); };
 
-  $('btnShowAll').onclick = () => { state.hiddenIds = []; state.isolatedId = null; applyVisuals(); renderTree(); };
-  $('treeSearch').oninput = renderTree;
-  $('propSearch').oninput = renderProps;
-  $('ctxModelSelect').onchange = e => loadAssembly(e.target.value);
-
-  // Role cycler (Admin -> Viewer -> Guest)
-  $('btnRoleSwitch').onclick = () => {
-    state.role = state.role === 'admin' ? 'viewer' : state.role === 'viewer' ? 'guest' : 'admin';
-    $('ctxRoleBadge').textContent = state.role.toUpperCase();
-    $('ctxRoleBadge').className = `text-[9px] font-bold px-1.5 py-0.2 rounded border uppercase ${state.role==='admin'?'bg-emerald-500/20 text-emerald-300 border-emerald-500/30':state.role==='viewer'?'bg-sky-500/20 text-sky-300 border-sky-500/30':'bg-amber-500/20 text-amber-300 border-amber-500/30'}`;
-    toast(`Đã chuyển sang chế độ ${state.role.toUpperCase()}`);
-  };
-
-  // Projects Modal
-  $('btnOpenProjects').onclick = () => {
-    $('projectsBody').innerHTML = state.folders.map(f => `<div class="p-3 rounded-xl bg-[#111419] border border-white/10 space-y-2">
-      <div class="flex justify-between items-center">
-        <div><span class="font-mono text-[#38bdf8] mr-2">${f.code}</span><span class="font-semibold text-white">${f.name}</span></div>
-        <button onclick="window.__openProj('${f.modelKey}')" class="px-2.5 py-1 rounded bg-[#0696d7] text-white text-[11px] font-semibold">Mở 3D</button>
-      </div>
-      <div class="flex flex-wrap gap-1.5">${f.files.map(fl => `<span class="px-2 py-1 rounded bg-white/5 border border-white/10 text-[10px]">${fl.name} <b class="${fl.web3D?'text-emerald-300':'text-amber-300'}">[${fl.kind}]</b></span>`).join('')}</div>
-    </div>`).join('');
-    $('projectsModal').classList.remove('hidden');
-  };
-  $('btnCloseProjects').onclick = () => $('projectsModal').classList.add('hidden');
-  window.__openProj = key => { $('ctxModelSelect').value = key; loadAssembly(key); $('projectsModal').classList.add('hidden'); };
-
-  // Right tabs
-  document.querySelectorAll('.rtab-btn').forEach(b => b.onclick = () => {
-    document.querySelectorAll('.rtab-btn').forEach(x => x.className = 'rtab-btn flex-1 py-1 rounded-lg text-[11px] font-semibold text-[#94a3b8] hover:text-white');
-    b.className = 'rtab-btn flex-1 py-1 rounded-lg text-[11px] font-semibold bg-[#0696d7] text-white';
-    document.querySelectorAll('.rtab-pane').forEach(p => p.classList.add('hidden'));
-    $('rtab-' + b.dataset.rtab).classList.remove('hidden');
-  });
-  $('btnSaveView').onclick = () => {
-    state.savedViews.push({ id: 'v' + Date.now(), name: `View #${state.savedViews.length + 1}`, pos: [activeCam.position.x, activeCam.position.y, activeCam.position.z], tgt: [camCtrl.tgt.x, camCtrl.tgt.y, camCtrl.tgt.z] });
-    renderViews(); toast('Đã lưu góc nhìn!');
-  };
-
-  // ViewCube clicks & Persp/Ortho
   document.querySelectorAll('.vc-face').forEach(f => f.onclick = () => {
     const map = { front:[0,1.0,7.0], back:[0,1.0,-7.0], right:[7.0,1.0,0], left:[-7.0,1.0,0], top:[0,7.8,0.01], bottom:[0,-6.0,0.01] };
     flyTo(map[f.dataset.vc], [0, 0.9, 0]);
   });
-  $('vcHome').onclick = () => flyTo([4.8, 3.3, 5.2], [0, 0.9, 0]);
-  $('camPersp').onclick = () => { activeCam = perspCam; $('camPersp').className = 'px-2 py-0.5 rounded bg-[#0696d7] text-white font-semibold'; $('camOrtho').className = 'px-2 py-0.5 rounded text-[#94a3b8] hover:text-white font-semibold'; updateCam(); };
-  $('camOrtho').onclick = () => { activeCam = orthoCam; $('camOrtho').className = 'px-2 py-0.5 rounded bg-[#0696d7] text-white font-semibold'; $('camPersp').className = 'px-2 py-0.5 rounded text-[#94a3b8] hover:text-white font-semibold'; updateCam(); };
+  $('btnPersp').onclick = () => { activeCam = perspCam; $('btnPersp').className = 'px-2.5 py-1 rounded-lg bg-[#0284c7] text-white font-semibold'; $('btnOrtho').className = 'px-2.5 py-1 rounded-lg muted hover:text-sky-500 font-semibold'; updateCam(); };
+  $('btnOrtho').onclick = () => { activeCam = orthoCam; $('btnOrtho').className = 'px-2.5 py-1 rounded-lg bg-[#0284c7] text-white font-semibold'; $('btnPersp').className = 'px-2.5 py-1 rounded-lg muted hover:text-sky-500 font-semibold'; updateCam(); };
 
-  // Section sub-bar
-  document.querySelectorAll('.saxis-btn').forEach(b => b.onclick = () => {
-    state.sectionMode = b.dataset.saxis; state.sectionEnabled = true;
-    document.querySelectorAll('.saxis-btn').forEach(x => x.className = 'saxis-btn px-2 py-1 rounded text-[11px] font-bold bg-white/5 text-[#cbd5e1]');
-    b.className = 'saxis-btn px-2 py-1 rounded text-[11px] font-bold bg-[#0696d7] text-white';
-    applyVisuals();
-  });
-  $('secSlider').oninput = e => { state.sectionPos = +e.target.value; applyVisuals(); };
-  $('btnSecFlip').onclick = () => { state.sectionFlip = !state.sectionFlip; applyVisuals(); };
-  $('btnSecPlane').onclick = () => { state.showSecPlane = !state.showSecPlane; applyVisuals(); };
-  $('btnSecReset').onclick = () => { state.sectionEnabled = false; state.sectionPos = 1.5; $('secSlider').value = '1.5'; applyVisuals(); };
-
-  // Measure sub-bar
+  // Measure controls
   document.querySelectorAll('.mmode-btn').forEach(b => b.onclick = () => {
     state.measureMode = b.dataset.mmode; state.pendingPts = [];
-    document.querySelectorAll('.mmode-btn').forEach(x => x.className = 'mmode-btn px-2 py-1 rounded text-[11px] font-semibold bg-white/5 text-[#cbd5e1]');
-    b.className = 'mmode-btn px-2 py-1 rounded text-[11px] font-semibold bg-[#0696d7] text-white';
+    document.querySelectorAll('.mmode-btn').forEach(x => x.className = 'mmode-btn px-2.5 py-1 rounded-lg text-xs font-semibold card');
+    b.className = 'mmode-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#0284c7] text-white';
     rebuildMeasures();
   });
-  $('btnFinishArea').onclick = () => {
+  $('btnEndArea').onclick = () => {
     if (state.pendingPts.length < 3) return;
     let area = 0;
     for (let i = 1; i < state.pendingPts.length - 1; i++) area += state.pendingPts[i].clone().sub(state.pendingPts[0]).cross(state.pendingPts[i+1].clone().sub(state.pendingPts[0])).length() * 0.5;
     state.measurements.push({ type: 'area', pts: [...state.pendingPts], area });
-    state.pendingPts = []; rebuildMeasures(); toast(`Area: ${fmtArea(area)}`);
+    state.pendingPts = []; rebuildMeasures(); renderMsrList(); toast(`Diện tích: ${fmtArea(area)}`);
   };
-  $('btnSnapToggle').onclick = () => { state.snap = !state.snap; $('btnSnapToggle').textContent = state.snap ? 'Snap: ON' : 'Snap: OFF'; };
+  $('btnSnap').onclick = () => { state.snap = !state.snap; $('btnSnap').textContent = state.snap ? 'Snap: Bật' : 'Snap: Tắt'; };
   document.querySelectorAll('.unit-btn').forEach(b => b.onclick = () => {
     state.measureUnit = b.dataset.unit;
-    document.querySelectorAll('.unit-btn').forEach(x => x.className = 'unit-btn px-1.5 py-0.5 rounded text-[10px] font-bold text-[#94a3b8]');
-    b.className = 'unit-btn px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#0696d7] text-white';
+    document.querySelectorAll('.unit-btn').forEach(x => x.className = 'unit-btn px-2 py-0.5 rounded text-xs font-bold muted');
+    b.className = 'unit-btn px-2 py-0.5 rounded text-xs font-bold bg-[#0284c7] text-white';
+    renderMsrList();
   });
-  $('btnMsrClear').onclick = () => { state.measurements = []; state.pendingPts = []; rebuildMeasures(); };
+  $('btnClearMsrPanel').onclick = () => { state.measurements = []; state.pendingPts = []; rebuildMeasures(); renderMsrList(); };
 
-  // Explode & Settings
-  $('explodeSlider').oninput = e => { state.explode = +e.target.value; $('explodePct').textContent = state.explode + '%'; applyVisuals(); };
-  $('setGrid').onclick = () => { state.showGrid = !state.showGrid; applyVisuals(); };
-  $('setAxes').onclick = () => { state.showAxes = !state.showAxes; applyVisuals(); };
-  $('setShadow').onclick = () => { state.showShadows = !state.showShadows; applyVisuals(); };
-  $('setTip').onclick = () => { state.showTooltip = !state.showTooltip; $('hoverTooltip').classList.add('hidden'); };
-  document.querySelectorAll('.rmode-btn').forEach(b => b.onclick = () => {
-    state.renderMode = b.dataset.rmode;
-    document.querySelectorAll('.rmode-btn').forEach(x => x.className = 'rmode-btn px-2 py-0.5 rounded bg-white/5 text-[#cbd5e1]');
-    b.className = 'rmode-btn px-2 py-0.5 rounded bg-[#0696d7] text-white';
+  // Section, Explode, Settings
+  document.querySelectorAll('.saxis-btn').forEach(b => b.onclick = () => {
+    state.sectionMode = b.dataset.saxis; state.sectionEnabled = true;
+    document.querySelectorAll('.saxis-btn').forEach(x => x.className = 'saxis-btn px-2.5 py-1 rounded-lg text-xs font-bold card');
+    b.className = 'saxis-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[#0284c7] text-white';
     applyVisuals();
   });
-  $('envSelect').onchange = e => {
-    const v = e.target.value;
-    scene.background.set(v === 'daylight' ? '#2c3645' : v === 'industrial' ? '#0d1926' : '#14171c');
-    ambLight.intensity = v === 'daylight' ? 0.72 : 0.45;
+  $('secSlider').oninput = e => { state.sectionPos = +e.target.value; applyVisuals(); };
+  $('btnSecFlip').onclick = () => { state.sectionFlip = !state.sectionFlip; applyVisuals(); };
+  $('btnSecReset').onclick = () => { state.sectionEnabled = false; applyVisuals(); };
+  $('explodeSlider').oninput = e => { state.explode = +e.target.value; $('explodePct').textContent = state.explode + '%'; applyVisuals(); };
+  $('optGrid').onclick = () => { state.showGrid = !state.showGrid; applyVisuals(); };
+  $('optAxes').onclick = () => { state.showAxes = !state.showAxes; applyVisuals(); };
+  $('optShadow').onclick = () => { state.showShadows = !state.showShadows; applyVisuals(); };
+  document.querySelectorAll('.rmode-btn').forEach(b => b.onclick = () => {
+    state.renderMode = b.dataset.rmode;
+    document.querySelectorAll('.rmode-btn').forEach(x => x.className = 'rmode-btn px-2 py-1 rounded-lg card font-semibold');
+    b.className = 'rmode-btn px-2 py-1 rounded-lg bg-[#0284c7] text-white font-semibold';
+    applyVisuals();
+  });
+  $('btnSaveCamView').onclick = () => {
+    state.savedViews.push({ id: 'v' + Date.now(), name: `Góc nhìn #${state.savedViews.length + 1}`, pos: [activeCam.position.x, activeCam.position.y, activeCam.position.z], tgt: [camCtrl.tgt.x, camCtrl.tgt.y, camCtrl.tgt.z] });
+    renderPinsViews(); toast('Đã lưu góc nhìn!');
   };
 
-  loadAssembly('wp70');
+  // Live Sync Modal
+  $('btnLiveSync').onclick = () => $('syncModal').classList.remove('hidden');
+  $('btnCloseSync').onclick = () => $('syncModal').classList.add('hidden');
+  $('btnSyncLocal').onclick = () => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ folders: state.folders.map(f => ({ ...f, files: f.files.map(({ customMesh, ...rest }) => rest) })) })); $('syncMsg').textContent = '✅ Đã lưu cây thư mục cục bộ.'; toast('Đã lưu cục bộ!'); }
+    catch { $('syncMsg').textContent = '⚠️ Không thể lưu cục bộ trên trình duyệt này.'; }
+  };
+  $('btnSyncGitHub').onclick = async () => {
+    const repo = $('syncRepo').value.trim(), branch = $('syncBranch').value.trim() || 'main', token = $('syncToken').value.trim();
+    if (!token) { $('syncMsg').textContent = '⚠️ Hãy dán GitHub Fine-Grained Token trước.'; return; }
+    const url = `https://api.github.com/repos/${repo}/contents/data/thf-viewer-data.json`;
+    $('syncMsg').textContent = '⏳ Đang đẩy cập nhật lên GitHub...';
+    try {
+      let sha;
+      const g = await fetch(url + '?ref=' + encodeURIComponent(branch), { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' } });
+      if (g.ok) sha = (await g.json()).sha;
+      const payload = JSON.stringify({ version: '3.1.0', updatedAt: new Date().toISOString(), folders: state.folders.map(f => ({ ...f, files: f.files.map(({ customMesh, ...rest }) => rest) })) }, null, 2);
+      const put = await fetch(url, { method: 'PUT', headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'chore(admin): update project tree v3.1', content: btoa(unescape(encodeURIComponent(payload))), branch, ...(sha ? { sha } : {}) }) });
+      if (!put.ok) throw new Error('HTTP ' + put.status);
+      $('syncMsg').textContent = '🚀 Đã đẩy lên GitHub thành công! Cloudflare Pages sẽ tự cập nhật.';
+      toast('Đã cập nhật Live!', '#10b981');
+    } catch (err) {
+      $('syncMsg').textContent = '❌ Lỗi kết nối GitHub (' + err.message + ').';
+    }
+  };
 
   function animate() {
     requestAnimationFrame(animate);
@@ -867,9 +1156,25 @@
       updateCam();
       if (activeCam.position.distanceTo(camCtrl.flyPos) < 0.03) camCtrl.flyPos = null;
     }
-    renderer.render(scene, activeCam);
-    updateOverlays();
+    if (!$('workspacePage').classList.contains('hidden')) {
+      renderer.render(scene, activeCam);
+      updateOverlays();
+    }
   }
+
+  // Auto-enter from separated login.html session on GitHub / Cloudflare Pages
+  try {
+    const sess = JSON.parse(sessionStorage.getItem('thf_session') || 'null');
+    if (localStorage.getItem('thf_theme') === 'light') { isLight = true; applyTheme(); }
+    if (sess && sess.role) {
+      enterApp(sess.role, sess.label || sess.role.toUpperCase());
+    }
+  } catch {}
+  $('btnSignOut').onclick = () => {
+    try { sessionStorage.removeItem('thf_session'); } catch {}
+    if (window.location.protocol.startsWith('http')) { window.location.href = 'login.html'; }
+    else { $('workspacePage').classList.add('hidden'); $('loginPage').classList.remove('hidden'); }
+  };
   animate();
 })();
 </script>

@@ -1,13 +1,5 @@
 {
   "app": "THF 3D Viewer",
-  "version": "3.0.0",
-  "updatedAt": "2026-12-17T14:15:00+07:00",
-  "features": [
-    "Autodesk Viewer Full-Viewport Layout",
-    "Live CSS 3D ViewCube + Perspective/Orthographic",
-    "Section Analysis (Plan X/Y/Z & Section Box)",
-    "Advanced Measure (Distance, Angle, Area, Circle/Diameter, Snap)",
-    "Model Browser Hover Actions (Zoom to, Isolate, Hide/Show)",
-    "Role Switcher (Admin / Viewer / Guest) & Linked Inventor CAD Files"
-  ]
+  "version": "3.1.0",
+  "updatedAt": "2026-12-17T14:42:00+07:00"
 }
