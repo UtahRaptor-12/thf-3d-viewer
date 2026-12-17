@@ -1,6 +1,6 @@
 {
   "app": "THF 3D Viewer",
-  "version": "1.1.0",
-  "updatedAt": "2026-12-17T11:38:00+07:00",
-  "notes": "Lưu file 3D (.STL/.OBJ) trực tiếp lên GitHub repo qua Token Admin — miễn phí 100%, không cần Firebase Storage/Blaze"
+  "version": "1.2.0",
+  "updatedAt": "2026-12-17T11:54:00+07:00",
+  "notes": "Fix thông báo đăng nhập Google OAuth thật, tích hợp sẵn config fallback thf-3d-viewer và tự động mở popup Google khi đăng nhập Admin"
 }
